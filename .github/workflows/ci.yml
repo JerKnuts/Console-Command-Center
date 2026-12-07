@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: UI checks and tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check:release
+      - run: npm run check
+      - run: npm test
+      - run: node scripts/build-ui.mjs
+
+  native:
+    name: Native tests and plugin build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+          actions-cache-folder: .xmake-cache
+      - name: Cache xmake packages
+        uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/.xmake/packages
+          key: xmake-packages-${{ runner.os }}-${{ hashFiles('xmake.lua', 'native/setup-deps.mjs') }}
+          restore-keys: xmake-packages-${{ runner.os }}-
+      - name: Restore CommonLibSF
+        run: npm run setup:deps
+      - name: Configure xmake
+        run: xmake f -y -p windows -a x64 -m release
+      - run: npm run test:native
+      - name: Build plugin
+        run: npm run build:native
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ConsoleCommandCenter-dll
+          path: build/windows/x64/release/ConsoleCommandCenter.dll
+          if-no-files-found: error

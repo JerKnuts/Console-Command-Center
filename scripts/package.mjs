@@ -20,6 +20,7 @@ const tests = (await readdir(resolve(projectRoot, 'tests')))
 await run(process.execPath, [resolve(projectRoot, 'scripts/check-release.mjs')]);
 await run(process.execPath, [resolve(projectRoot, 'scripts/check-ui.mjs')]);
 await run(process.execPath, ['--test', ...tests]);
+await run(process.execPath, [resolve(projectRoot, 'scripts/test-native.mjs')]);
 await run(process.execPath, [resolve(projectRoot, 'native/build.mjs')]);
 await run(process.execPath, [resolve(projectRoot, 'scripts/build-ui.mjs')]);
 await run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', resolve(projectRoot, 'scripts/package-mod.ps1')]);

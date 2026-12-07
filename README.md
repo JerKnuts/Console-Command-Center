@@ -105,6 +105,7 @@ Install Node.js 24.x/npm, Git, XMake, and the SFSE/CommonLibSF C++ build prerequ
 ~~~powershell
 npm ci
 npm test
+npm run test:native
 npm run check
 npm run build
 ~~~
