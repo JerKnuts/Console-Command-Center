@@ -2,7 +2,7 @@
 
 Console Command Center turns Starfield console commands into a searchable in-game menu for mouse, keyboard, and controller. It provides command inputs, ID selection, quest tools, mod scanning, editable command batches, read-only Results popups, item previews, and book/slate playback.
 
-**Current release: v1.4.19.** Fix official add-on quest plugin lookups, recover failed lookups, and keep long status errors within the footer. Add ten read-only Papyrus inspections in WIP. See the [changelog](CHANGELOG.md) and [release validation](RELEASE_VALIDATION.md).
+**Current release: v1.4.20.** Update Advanced Settings to database v2.0.0: add newly discovered settings, remove quarantined entries, and show add-on overrides, corrected defaults and scope information. See the [changelog](CHANGELOG.md) and [release validation](RELEASE_VALIDATION.md).
 
 Translation authors can use the [JSON/CSV translator guide](docs/TRANSLATION_GUIDE.md). CCC uses a web interface; SWF editing is not required. Translation packs are optional and fall back to English.
 
@@ -48,7 +48,7 @@ The assigned CCC keyboard shortcut also opens CCC over inventory, containers, sh
 - **Audio Slates:** listen inside CCC while the game stays paused, with themed playback controls, volume, speed and a scrolling line transcript. Missing voice files report unavailable. See [books and slates](docs/AUDIO_SLATES.md).
 - **Item previews:** 4,823 official-item thumbnail mappings, on-demand mod still previews, and a full Model Viewer for supported items. Books/slates use stills with Read/Listen beneath them; complete ships have no viewer.
 - **JSON translations:** install a separate language pack, choose it in Settings or use automatic selection, and reload translations without editing SWF files.
-- **Advanced Settings in Command Browser:** Search grouped game-setting references, inspect live values, review numeric changes, and reset to supplied base-game values. String settings remain read-only.
+- **Advanced Settings in Command Browser:** Search 6,759 audited game-setting references from database v2.0.0, inspect live values, review numeric changes, and reset to supplied base-game values. Details include add-on overrides and engine/editor scope. String settings remain read-only; editor-only and RGBA settings are reference-only.
 - **Quest Browser: 2,568 quests and 19,061 recorded stage indexes** from Base Game, Shattered Space, Free Lanes, and Terran Armada. Packaged quests are kept out of ID Browser.
 - **Mod Browser:** scan loaded mods and Official Creations, sort by mod or category, search scanned records and inspect quest stages.
 - Editable user-owned `.txt` command batches, persistent in-session drafts, synchronized line numbers, Clear, Refresh, and Add to Batch.

@@ -27,7 +27,7 @@ Left-drag pans, middle-drag orbits, right-drag up/down zooms, and the wheel zoom
 | L2 / R2 | Hold to zoom out / in |
 | B | Close chooser or viewer |
 
-Light and brightness modes are mutually exclusive. Textures Off shows neutral shaded geometry while retaining supported cutout masks. Supported apparel, spacesuits, helmets and vehicles use their corrected initial/reset orientation. Texture upgrades preserve the current camera. Mines start at a raised three-quarter angle; grenades stand upright and face forward. These defaults also apply to still previews and camera reset. Ammo starts from a raised front view. Selected aid and food models use their own starting views, including upright pouches and label-forward bottles. Native model-path metadata applies these views to renamed mod records that reuse the same assets.
+Light and brightness modes are mutually exclusive. Textures Off shows neutral shaded geometry while retaining supported cutout masks. Supported apparel, spacesuits, helmets and vehicles use their corrected initial/reset orientation. Texture upgrades preserve the current camera. Mines start at a raised three-quarter angle; grenades stand upright and face forward. These defaults also apply to still previews and camera reset. Audited medical pouches, inhalers and selected food models also use model-specific starting views. Native model-path metadata applies these views to renamed mod records that reuse the same assets.
 
 ## Mannequins
 

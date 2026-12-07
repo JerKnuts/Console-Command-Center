@@ -7,3 +7,4 @@ export function throwableKind(record:ThrowableRecord):'mine'|'grenade'|undefined
   if(record.category==='Mines'||names.some(name=>/\bmines?\b/i.test(name)||/mine(?:$|[_\d])/i.test(name)))return 'mine';
   if(record.category==='Grenades'||names.some(name=>/\bgrenades?\b/i.test(name)||/grenade(?:$|[_\d])/i.test(name)))return 'grenade';
 }
+

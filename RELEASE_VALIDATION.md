@@ -1,5 +1,12 @@
 # Release validation
 
+## 1.4.20
+
+- All 364 JavaScript regression tests and UI TypeScript/OSF compatibility checks pass. Settings checks cover imported counts, new settings, zero/false defaults, unsigned ranges, record ownership versus override sources, and editor/color restrictions.
+- Direct workbook and ZIP imports produce identical generated catalogs: 6,759 audited names, 2,402 reference record IDs, 90 add-on overrides, and all 2,099 quarantined names excluded.
+- Browser checks exercise the Settings panel's add-on metadata, reviewed numeric changes, base-game reset behavior, disabled editor/color controls and layouts at 1280, 1920 and 3440 pixels.
+- Six numeric add-on settings lack a base-game/engine baseline and do not offer base-game reset. Database audit labels and code-reference counts do not mark settings as tested in game. Final in-game confirmation of the updated catalog remains pending.
+
 ## 1.4.19
 
 - All 360 JavaScript regression tests and UI TypeScript/OSF compatibility checks pass. Coverage includes full-load-order requests without optional diagnostic fields, startup lookup recovery, all packaged DLC quest IDs, and unavailable-owner blocks.

@@ -31,3 +31,4 @@ inline std::optional<MaterialAppearance> ReadJsonPreviewMaterial(std::span<const
  }catch(...){return {};}
 }
 }
+
