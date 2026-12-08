@@ -58,8 +58,17 @@ const HEX_ROWS = [
   ['8', '9', 'A', 'B', 'C', 'D', 'E', 'F'],
 ];
 
+// The webview still reports a size for controls inside a closed group, but
+// refuses to focus them, which left the controller stuck on the group above.
+export function isInsideClosedDetails(element: Element): boolean {
+  for (let group = element.closest('details:not([open])'); group; group = group.parentElement?.closest('details:not([open])') ?? null) {
+    if (!group.querySelector(':scope > summary')?.contains(element)) return true;
+  }
+  return false;
+}
+
 function isVisible(element: HTMLElement): boolean {
-  if (element.hidden || element.closest('[hidden], [aria-hidden="true"]')) return false;
+  if (element.hidden || element.closest('[hidden], [aria-hidden="true"]') || isInsideClosedDetails(element)) return false;
   const style = getComputedStyle(element);
   if (style.display === 'none' || style.visibility === 'hidden') return false;
   const rect = element.getBoundingClientRect();

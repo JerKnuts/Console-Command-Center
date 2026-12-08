@@ -1,13 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { controllerDirectionalScore } from '../src/views/console.command-center/main/controller-support.ts';
+import { controllerDirectionalScore, isInsideClosedDetails } from '../src/views/console.command-center/main/controller-support.ts';
 
 const controllerSource = readFileSync(new URL('../src/views/console.command-center/main/controller-support.ts', import.meta.url), 'utf8');
 
 test('controller spatial navigation rejects controls behind the requested direction', () => {
   assert.equal(controllerDirectionalScore({ x: 100, y: 100 }, { x: 80, y: 100 }, 'right'), null);
   assert.equal(controllerDirectionalScore({ x: 100, y: 100 }, { x: 100, y: 80 }, 'down'), null);
+});
+
+test('controller skips controls inside closed groups but keeps their headings', () => {
+  // Just enough of an element tree for closest/contains/parentElement.
+  const node = (parentElement, tag = 'div', open = false) => ({
+    tag, open, parentElement, children: [],
+    closest() { for (let item = this; item; item = item.parentElement) if (item.tag === 'details' && !item.open) return item; return null; },
+    contains(other) { for (let item = other; item; item = item.parentElement) if (item === this) return true; return false; },
+    querySelector() { return this.children.find((child) => child.tag === 'summary') ?? null; },
+  });
+  const add = (parent, tag, open) => { const child = node(parent, tag, open); parent.children.push(child); return child; };
+  const list = node(null);
+  const closed = add(list, 'details');
+  const heading = add(closed, 'summary');
+  const copy = add(closed, 'button');
+  const opened = add(list, 'details', true);
+  assert.equal(isInsideClosedDetails(heading), false);
+  assert.equal(isInsideClosedDetails(copy), true);
+  assert.equal(isInsideClosedDetails(add(opened, 'button')), false);
+  const nested = add(add(closed, 'details'), 'summary');
+  assert.equal(isInsideClosedDetails(nested), true, 'a heading inside a closed group is hidden too');
 });
 
 test('controller spatial navigation prefers aligned controls', () => {

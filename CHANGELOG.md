@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Controller:** Move down through collapsed groups, such as the inventory categories in Results, instead of getting stuck on the first one.
 - **Choose Quest:** Show every quest when picking one for a command, instead of only the first category.
 
 ## 1.4.20
