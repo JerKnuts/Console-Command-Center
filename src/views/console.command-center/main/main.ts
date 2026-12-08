@@ -1,4 +1,5 @@
-import { activityItemIsTeleport, activityItemFromRecord, readActivityItem, resolveActivityItem, sameActivityItem, type ActivityItem } from './activity-items';
+import { activityItemFromRecord, sameActivityItem, type ActivityItem } from './activity-items';
+import { createCommandLog } from './command-log';
 import { resolveFavoriteIds } from './favorite-id-resolution';
 import { errorReportGuidance } from './error-guidance';
 import { escapeHtml } from './html';
@@ -100,17 +101,6 @@ type ActiveCatalogPicker = {
   values: Record<string, string>;
 };
 
-type ActivityEntry = {
-  id: string;
-  timestamp: number;
-  command: string;
-  label: string;
-  category: string;
-  outcome: 'success' | 'error';
-  message: string;
-  item?: ActivityItem;
-};
-
 type FavoriteIdEntry = IdCatalogEntry & {
   favoriteKey: string;
   savedFrom: 'id-browser' | 'mod-browser';
@@ -158,10 +148,8 @@ if (!(app instanceof HTMLElement)) throw new Error('Missing #app element');
 const STORAGE_FAVORITES = 'consoleCommandCenter.favorites';
 const STORAGE_ID_FAVORITES = 'consoleCommandCenter.idFavorites';
 const STORAGE_RECENT = 'consoleCommandCenter.recent';
-const STORAGE_ACTIVITY = 'consoleCommandCenter.activity';
 const STORAGE_WELCOME_SEEN = 'consoleCommandCenter.welcomeSeen.v1';
 const MAX_RECENT = 10;
-const MAX_ACTIVITY = 100;
 const ENGINE_COMMAND_LIBRARY_TOTAL = 1468;
 const CONSOLE_COMMAND_CENTER_VERSION = '1.4.20';
 const recordDiagnostic = createDiagnosticLog((name, payload, options) => {
@@ -273,9 +261,6 @@ let untestedQuery = '';
 let favorites = readStringArray(STORAGE_FAVORITES);
 let idFavorites = readFavoriteIds().map(applyAmmoFindings).map(applyArmorFindings).map(applyReviewedFindings);
 let recent = readStringArray(STORAGE_RECENT);
-let activityLog = readActivityLog();
-let activityItemContext: { logId: string; entry: IdCatalogEntry; scrollTop: number } | null = null;
-let activityItemOpenToken = 0;
 let pendingExecution: PendingExecution | null = null;
 let activeIdPicker: ActiveIdPicker | null = null;
 let activeCatalogPicker: ActiveCatalogPicker | null = null;
@@ -555,6 +540,23 @@ const resultCount = requiredElement('#result-count', HTMLElement);
 const resultCountSeparator = requiredElement('#result-count-separator', HTMLElement);
 const commandList = requiredElement('#command-list', HTMLElement);
 const customPanel = requiredElement('#custom-panel', HTMLElement);
+const commandLog = createCommandLog({
+  panel: customPanel,
+  storage: localStorage,
+  isActive: () => activeView === 'activity',
+  loadCatalog: () => ensureIdCatalogLoaded(),
+  catalog: () => idCatalog,
+  readLoadOrder: async () => await window.osfui?.request<PluginLoadOrderReply>('console.command-center.pluginLoadOrder', {}) ?? null,
+  canTeleport: (entry) => idBrowserAction(entry) === 'teleport',
+  teleport: async (entry) => { await requestIdBrowserQuickAction(entry); },
+  showItem: showLoggedItem,
+  showLog: showCommandLog,
+  render: () => render(),
+  setStatus,
+  showResults,
+});
+const addActivity = commandLog.record;
+const addActivitySummary = commandLog.add;
 const batchCommander = createBatchCommander({
   panel: customPanel,
   storage: localStorage,
@@ -698,67 +700,6 @@ function toggleIdFavorite(entry: IdCatalogEntry): void {
   setStatus(`${existing ? 'Removed' : 'Added'} ${entry.label} ${existing ? 'from' : 'to'} Favorites.`, 'success');
 }
 
-function readActivityLog(): ActivityEntry[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_ACTIVITY) ?? '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is ActivityEntry => {
-      if (!entry || typeof entry !== 'object') return false;
-      const value = entry as Partial<ActivityEntry>;
-      return typeof value.id === 'string'
-        && typeof value.timestamp === 'number'
-        && typeof value.command === 'string'
-        && typeof value.label === 'string'
-        && typeof value.category === 'string'
-        && (value.outcome === 'success' || value.outcome === 'error')
-        && typeof value.message === 'string';
-    }).slice(0, MAX_ACTIVITY).map(entry => ({ ...entry, item: readActivityItem(entry.item) }));
-  } catch {
-    return [];
-  }
-}
-
-function writeActivityLog(): void {
-  try {
-    localStorage.setItem(STORAGE_ACTIVITY, JSON.stringify(activityLog));
-  } catch {
-    // Logging is helpful, but command execution should still work if the
-    // in-game webview cannot persist local storage.
-  }
-}
-
-function addActivitySummary(label: string, category: string, command: string, outcome: 'success' | 'error', message: string, item?: ActivityItem): void {
-  const entry: ActivityEntry = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    timestamp: Date.now(),
-    command: command.trim(),
-    label,
-    category,
-    outcome,
-    message,
-    item: readActivityItem(item),
-  };
-  activityLog = [entry, ...activityLog].slice(0, MAX_ACTIVITY);
-  // Large inventory snapshots should not exhaust the webview's storage quota.
-  let retainedCharacters = activityLog.reduce((total, item) => total + item.message.length, 0);
-  while (retainedCharacters > 1_000_000 && activityLog.length > 1) {
-    retainedCharacters -= activityLog.pop()!.message.length;
-  }
-  writeActivityLog();
-  if (activeView === 'activity') render();
-}
-
-function addActivity(execution: PendingExecution, outcome: 'success' | 'error', message: string): void {
-  addActivitySummary(
-    execution.definition?.title ?? 'Batch Commander',
-    execution.definition?.category ?? 'Custom',
-    execution.command,
-    outcome,
-    message,
-    execution.item,
-  );
-}
-
 function currentCommands(): CommandDefinition[] {
   return COMMANDS.map(command => applyCommandFeedback(command, devFeedbackCommandOutcome(command.id), devFeedbackCommandCategory(command.id)));
 }
@@ -853,7 +794,7 @@ function renderNavigation(): void {
   const commandsCount = document.querySelector('[data-view="commands"] .nav-count');
   if (commandsCount) commandsCount.textContent = String(currentCommands().filter(command => command.category !== 'Untested').length);
   const activityCount = document.querySelector('#activity-nav-count');
-  if (activityCount instanceof HTMLElement) activityCount.textContent = String(activityLog.length);
+  if (activityCount instanceof HTMLElement) activityCount.textContent = String(commandLog.count());
   const idCount = document.querySelector('#id-browser-nav-count');
   if (idCount instanceof HTMLElement) idCount.textContent = (idCatalogLoaded ? idCatalog.length : ID_BROWSER_TOTAL).toLocaleString();
   const modCount = document.querySelector('#mod-browser-nav-count');
@@ -1309,7 +1250,7 @@ function render(): void {
   if (!uiPreferences.advanced) {
     if (commandCategory === 'Untested' || commandCategory === 'Advanced Settings') commandCategory = CATEGORY_ORDER[0];
     if (!visibleIdCategory(idBrowserCategory, false)) { idBrowserCategory = 'all'; idBrowserSelected = null; }
-    if (idBrowserSelected && !visibleIdRecord(idBrowserSelected, false) && !(activityItemContext && sameActivityItem(idBrowserSelected, activityItemContext.entry))) idBrowserSelected = null;
+    if (idBrowserSelected && !visibleIdRecord(idBrowserSelected, false) && !isOpenedFromLog(idBrowserSelected)) idBrowserSelected = null;
   }
   questView.keepSelectionVisible();
   syncSearchClear(search, searchClear);
@@ -1423,7 +1364,7 @@ function render(): void {
     commandList.hidden = true;
     customPanel.hidden = false;
     resultCount.textContent = 'Command history';
-    renderActivityPanel();
+    commandLog.render();
     return;
   }
 
@@ -1950,86 +1891,20 @@ function setStatus(message: string, kind: 'normal' | 'working' | 'success' | 'er
 }
 
 
-function renderActivityPanel(): void {
-  const entries = activityLog.map((entry) => `
-    <article class="activity-entry activity-entry--${entry.outcome}" data-activity-id="${escapeHtml(entry.id)}" tabindex="0">
-      <div class="activity-entry-head">
-        <div>
-          <span class="activity-outcome">${entry.outcome === 'success' ? (entry.message.startsWith('Command sent:') ? 'SENT' : 'SUCCESS') : 'ERROR'}</span>
-          <strong>${escapeHtml(entry.label)}</strong>
-          <span class="activity-category">${escapeHtml(entry.category)}</span>
-        </div>
-        <time datetime="${new Date(entry.timestamp).toISOString()}">${escapeHtml(formatActivityTime(entry.timestamp))}</time>
-      </div>
-      <code class="activity-command">${escapeHtml(entry.command)}</code>
-      ${entry.item ? `<button class="osf-btn osf-btn--sm" type="button" data-open-activity-item="${escapeHtml(entry.id)}" aria-label="${activityItemIsTeleport(entry.item) ? 'Teleport to' : 'Open item'}: ${escapeHtml(entry.item.label)}">${activityItemIsTeleport(entry.item) ? 'Teleport Here' : 'Open Item'}</button>` : ''}
-      ${entry.message.startsWith('Result:') || entry.outcome === 'error'
-        ? `<button class="osf-btn osf-btn--sm" type="button" data-show-result="${escapeHtml(entry.id)}">Open Results</button><p>${entry.outcome === 'error' ? 'Error details saved' : `${(entry.message.length - 'Result:'.length).toLocaleString()} characters saved`}</p>`
-        : entry.message !== `Executed: ${entry.command}`
-          ? `<p>${escapeHtml(entry.message)}</p>`
-          : ''}
-    </article>
-  `).join('');
 
-  customPanel.innerHTML = `
-    <section class="activity-panel">
-      <div class="activity-toolbar">
-        <div>
-          <p class="osf-eyebrow">COMMAND HISTORY</p>
-          <p>Executed commands, captured inspection results, and Mod Browser scans.</p>
-        </div>
-        <button class="osf-btn osf-btn--sm osf-btn--ghost" id="clear-activity" type="button" ${activityLog.length === 0 ? 'disabled' : ''}>Clear Log</button>
-      </div>
-
-      <div class="activity-list">
-        ${entries || '<div class="empty-state activity-empty" tabindex="0"><p class="osf-eyebrow">NO COMMANDS LOGGED</p><h3>No commands logged yet</h3><p>Commands you execute will appear here, including raw custom commands and errors.</p></div>'}
-      </div>
-    </section>
-  `;
-
-  customPanel.querySelectorAll<HTMLButtonElement>('[data-open-activity-item]').forEach(button => {
-    button.addEventListener('click', () => { if (button.dataset.openActivityItem) void openActivityItem(button.dataset.openActivityItem); });
-  });
-  const clearButton = document.querySelector('#clear-activity');
-  customPanel.querySelectorAll<HTMLButtonElement>('[data-show-result]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const entry = activityLog.find((candidate) => candidate.id === button.dataset.showResult);
-      if (entry) showResults(entry.label, entry.command,
-        entry.message.startsWith('Result:') ? entry.message.slice('Result:'.length).trim() : entry.message,
-        entry.outcome === 'error' ? 'error' : 'ready');
-    });
-  });
-  if (clearButton instanceof HTMLButtonElement) {
-    clearButton.addEventListener('click', () => {
-      activityLog = [];
-      writeActivityLog();
-      setStatus('Command log cleared.');
-      render();
-    });
-  }
+function isOpenedFromLog(entry: IdCatalogEntry | null): boolean {
+  const opened = commandLog.openedItem();
+  return Boolean(opened && sameActivityItem(entry, opened));
 }
 
-async function openActivityItem(logId: string): Promise<void> {
-  const logged = activityLog.find(entry => entry.id === logId);
-  if (!logged?.item || activeView !== 'activity') return;
-  const token = ++activityItemOpenToken;
-  const scrollTop = customPanel.querySelector<HTMLElement>('.activity-list')?.scrollTop ?? 0;
-  setStatus(activityItemIsTeleport(logged.item) ? 'Preparing teleport…' : 'Opening item details…', 'working');
-  await ensureIdCatalogLoaded();
-  let loadOrder: PluginLoadOrderReply | null = null;
-  try { loadOrder = await window.osfui?.request<PluginLoadOrderReply>('console.command-center.pluginLoadOrder', {}) ?? null; }
-  catch { /* Saved details remain readable; unavailable owners have no ID actions. */ }
-  if (token !== activityItemOpenToken || activeView !== 'activity' || !activityLog.some(entry => entry.id === logId)) return;
-  const entry = resolveActivityItem(logged.item, idCatalog, loadOrder);
-  if (activityItemIsTeleport(logged.item)) {
-    if (idBrowserAction(entry) !== 'teleport') {
-      setStatus('This destination is unavailable or no longer permits teleporting.', 'error');
-      return;
-    }
-    await requestIdBrowserQuickAction(entry);
-    return;
-  }
-  activityItemContext = { logId, entry, scrollTop };
+// True while an item opened from the Command Log is on screen in its browser.
+function isShowingLoggedItem(): boolean {
+  const opened = commandLog.openedItem();
+  return Boolean(opened && activeView === (opened.source === 'mod' ? 'mod-browser' : 'id-browser') && isOpenedFromLog(idBrowserSelected));
+}
+
+// Switches to the browser that owns a record opened from the Command Log.
+function showLoggedItem(entry: IdCatalogEntry): void {
   activeView = entry.source === 'mod' ? 'mod-browser' : 'id-browser';
   selectedCommandId = null;
   query = entry.label;
@@ -2040,33 +1915,14 @@ async function openActivityItem(logId: string): Promise<void> {
   idBrowserSelected = entry;
   idBrowserQuantity = 1;
   render();
-  const selected = customPanel.querySelector<HTMLElement>('#id-browser-results .is-selected');
-  selected?.scrollIntoView({ block: 'nearest' });
-  (selected ?? customPanel.querySelector<HTMLElement>('[data-back-to-command-log]'))?.focus({ preventScroll: true });
-  setStatus(entry.available === false ? 'Saved item details opened. Its plugin could not be resolved; ID actions are disabled.' : `Opened ${entry.label} from Command Log.`, entry.available === false ? 'normal' : 'success');
 }
 
-function returnToActivityItem(): void {
-  const context = activityItemContext;
-  activityItemContext = null;
-  ++activityItemOpenToken;
+function showCommandLog(): void {
   activeView = 'activity';
   query = '';
   search.value = '';
   render();
-  const list = customPanel.querySelector<HTMLElement>('.activity-list');
-  if (list && context) list.scrollTop = context.scrollTop;
-  customPanel.querySelector<HTMLElement>(`[data-open-activity-item="${CSS.escape(context?.logId ?? '')}"]`)?.focus({ preventScroll: true });
 }
-
-function formatActivityTime(timestamp: number): string {
-  try {
-    return new Date(timestamp).toLocaleString();
-  } catch {
-    return String(timestamp);
-  }
-}
-
 
 function activeIdBrowserCategory(): IdBrowserCategory {
   if(activeView==='mod-browser'&&modBrowserSort==='category')return {label:modBrowserCategory||'All Mod Categories',value:'mod-categories',detail:'Scanned records across mods',recordType:'',builtInCategories:modBrowserCategory?[modBrowserCategory]:['*']};
@@ -2112,8 +1968,7 @@ function matchingIds(): IdCatalogEntry[] {
   }));
   // A log can reopen saved details before a mod scan, or after its owner was
   // removed. Keep that one explicit selection out of the scanned catalog.
-  if (activityItemContext && activeView === (activityItemContext.entry.source === 'mod' ? 'mod-browser' : 'id-browser') && sameActivityItem(idBrowserSelected, activityItemContext.entry)
-    && !results.some(entry => sameActivityItem(entry, activityItemContext!.entry))) results.unshift(idBrowserSelected!);
+  if (isShowingLoggedItem() && !results.some(entry => sameActivityItem(entry, idBrowserSelected!))) results.unshift(idBrowserSelected!);
   return results;
 }
 
@@ -2335,7 +2190,7 @@ function renderGameSettingsPanel(): void {
 
 function renderIdBrowserPanel(): void {
   const results = matchingIds();
-  const fromLog = activityItemContext && activeView === (activityItemContext.entry.source === 'mod' ? 'mod-browser' : 'id-browser') && sameActivityItem(idBrowserSelected, activityItemContext.entry);
+  const fromLog = isShowingLoggedItem();
   const activeMod = modCatalogs.find((catalog) => catalog.key === idBrowserCategory);
   const globalModSearch = activeView === 'mod-browser' && Boolean(query) && (modSearchScope === 'all' || !activeMod);
   const includedTotal = activeView === 'mod-browser'
@@ -2403,7 +2258,7 @@ function renderIdBrowserPanel(): void {
       </div>
     </section>`;
 
-  customPanel.querySelector('[data-back-to-command-log]')?.addEventListener('click', returnToActivityItem);
+  customPanel.querySelector('[data-back-to-command-log]')?.addEventListener('click', commandLog.returnFromItem);
   const resultsElement = document.querySelector('#id-browser-results');
   resultsElement?.querySelectorAll<HTMLDetailsElement>('[data-mod-category-key]').forEach((details) => {
     details.addEventListener('toggle', () => {

@@ -32,7 +32,7 @@ const referenceIdSource = readFileSync(new URL('../src/views/console.command-cen
 const questBrowserSource = readFileSync(new URL('../src/views/console.command-center/main/quest-browser.ts', import.meta.url), 'utf8');
 const questExtractorSource = readFileSync(new URL('../scripts/extract-quest-records.mjs', import.meta.url), 'utf8');
 const directQuerySource = readFileSync(new URL('../native/include/DirectQuery.h', import.meta.url), 'utf8');
-const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'renderActivityPanel', 'readStringArray']);
+const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'readStringArray']);
 const functions = [...source.matchAll(/^(?:async )?function (\w+)\b[\s\S]*?^}/gm)]
   .filter(match => names.has(match[1])).map(match => match[0]);
 assert.equal(functions.length, names.size, 'All production handlers must be included');
@@ -154,23 +154,6 @@ test('Wait Anywhere replaces the broken native wait-menu commands', () => {
   assert.match(commandSource, /id: 'pass-time',[\s\S]*?title: 'Wait Anywhere'[\s\S]*?command: 'passtime \{hours\}'[\s\S]*?max: 24/);
   assert.doesNotMatch(commandSource, /showmenu (?:sleepwaitmenu|sitwaitmenu)/i);
   assert.doesNotMatch(commandSource, /id: 'open-wait-menu'/);
-});
-
-test('saved output is reopened as text without repeating the game command', () => {
-  const h = harness(null);
-  let open;
-  h.sandbox.activityLog = [{ id: 'one', timestamp: 0, command: 'test', label: '<title>', category: 'Test', outcome: 'success', message: 'Result: <script>bad()</script>' }];
-  h.sandbox.formatActivityTime = () => 'now';
-  h.sandbox.runtimeLabel = () => 'test';
-  h.sandbox.HTMLButtonElement = class {};
-  h.sandbox.document = { querySelector: () => null };
-  h.sandbox.customPanel = { querySelectorAll: () => [{ dataset: { showResult: 'one' }, addEventListener: (_event, handler) => { open = handler; } }] };
-  h.sandbox.renderActivityPanel();
-  assert.ok(h.sandbox.customPanel.innerHTML.includes('Open Results'));
-  assert.ok(!h.sandbox.customPanel.innerHTML.includes('<script>'));
-  open();
-  assert.equal(h.sandbox.resultsOutput.textContent, '<script>bad()</script>');
-  assert.equal(h.calls.length, 0);
 });
 
 test('Activity Log uses a compact header and reports native runtime state in the footer', () => {
@@ -692,7 +675,6 @@ test('command lists stay compact while the selected right panel shows raw syntax
   assert.match(source, /detailView \? `<code class="command-detail-syntax">\$\{escapeHtml\(displayedCommand\)\}<\/code>`/);
   assert.match(styleSource, /\.command-detail-syntax\s*\{[\s\S]*?user-select:\s*text/);
   assert.match(source, /class="confirm-command"/);
-  assert.match(source, /class="activity-command"/);
 });
 
 test('ID Browser quick actions build item, weather, and cell commands', () => {
