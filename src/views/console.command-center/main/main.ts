@@ -19,7 +19,7 @@ import type { JsonValue } from '../../../osfui';
 import { SAMPLE_BATCHES } from './sample-batches';
 import { createLoadingRing, loadingRingHtml } from './loading-ring';
 import { canPreviewModel, installModelPreview } from './model-preview';
-import { uiPreferences, installUiSettings, setPreviewResolution, setPreviewBackground, visibleIdCategory, visibleIdRecord, visibleQuestRecord, visibleCommandRecord } from './ui-preferences';
+import { uiPreferences, installUiSettings, setPreviewResolution, setPreviewBackground, visibleIdCategory, visibleIdRecord, visibleCommandRecord } from './ui-preferences';
 import { reviewedReferenceNote, applyReviewedFindings, reviewedWasTested } from './reviewed-id-findings';
 import { orderIdEntries } from './id-record-order';
 import { armorReferenceNote, applyArmorFindings } from './armor-test-findings';
@@ -35,11 +35,9 @@ import { CATEGORY_ORDER, COMMANDS, type CommandCategory, type CommandDefinition,
 import { papyrusInspectionRequest } from './papyrus-inspections';
 import {
   ID_BROWSER_TOTAL,
-  QUEST_BROWSER_CATEGORY_ORDER,
   QUEST_BROWSER_TOTAL,
 } from './catalog-metadata';
-import type { QuestBrowserEntry } from './quest-browser';
-import { resolvePackagedQuestCatalog } from './official-quest-catalog';
+import { createQuestView, normalizedQuestId } from './quest-view';
 import type { ReferenceIdPicker } from './reference-ids';
 import {
   CURATED_ID_CATALOG,
@@ -137,21 +135,6 @@ type QueryReply = {
   ok: boolean;
   command: string;
   output: string;
-};
-
-type QuestReadOperation = 'currentStage' | 'isRunning' | 'isCompleted' | 'isStageDone';
-
-type QuestReadReply = {
-  ok: boolean;
-  questId: string;
-  operation: QuestReadOperation;
-  stage?: number;
-  value: number | boolean;
-};
-
-type QuestProgressSnapshot = {
-  currentStage: number;
-  completedStages: Set<number>;
 };
 
 type EffectiveTotalReply = EffectiveTotalRequest & {
@@ -314,9 +297,6 @@ let modSearchScope: 'mod' | 'all' = 'mod';
 let modBrowserSort: 'mod' | 'category' = 'mod';
 let modBrowserCategory = '';
 const openModCategories = new Set<string>();
-let questBrowserEntries: QuestBrowserEntry[] = [];
-let questBrowserLoaded = false;
-let questBrowserLoading: Promise<void> | null = null;
 let engineCommandLibraryLoaded = false;
 let engineCommandLibraryLoading: Promise<void> | null = null;
 let idBrowserCategory = 'common';
@@ -332,10 +312,6 @@ const gameSettingLimits = new Map<string, number>();
 let idBrowserQuantity = 1;
 let selectedFavoriteIdKey: string | null = null;
 let commandCategory = CATEGORY_ORDER[0];
-let questBrowserSource: QuestBrowserEntry['source'] | 'all' = 'Base Game';
-let questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER[0] as string;
-const questProgressSnapshots = new Map<string, QuestProgressSnapshot>();
-let selectedQuestKey: string | null = null;
 let openUntestedGroup: string | null = null;
 let selectedCommandId: string | null = null;
 const selectedCommandActions = new Map<string, CommandActionChoice>();
@@ -596,6 +572,34 @@ const batchCommander = createBatchCommander({
   addActivitySummary,
   renderNavigation,
 });
+const questView = createQuestView({
+  list: commandList,
+  resultCount,
+  loadEntries: () => import('./quest-browser').then(({ QUEST_BROWSER_ENTRIES }) => QUEST_BROWSER_ENTRIES),
+  query: () => query,
+  isActive: () => activeView === 'quest-browser',
+  showsQuestState: () => activeView === 'recent' || activeView === 'activity' || activeView === 'quest-browser' || activeView === 'mod-browser',
+  isBackendReady: () => nativeBackendReady,
+  isChoosingQuest: () => activeCatalogPicker?.browser === 'quest',
+  request: <T extends JsonValue>(route: string, payload: JsonValue) => {
+    if (!window.osfui?.request) return Promise.reject(new Error('OSF UI native request API is unavailable'));
+    return window.osfui.request<T>(route, payload);
+  },
+  readPluginLoadOrder: () => readOfficialPluginLoadOrder(),
+  forgetPluginLoadOrder: () => { officialLoadOrderLoading = null; },
+  findScannedQuest: (questId) => idCatalog.find((candidate) => candidate.source === 'mod' && candidate.type === 'QUST' && normalizedQuestId(candidate.value) === questId),
+  selectedRecordEditorId: (questId) => idBrowserSelected?.value === questId ? idBrowserSelected.editorId : undefined,
+  render: () => render(),
+  rerenderKeepingPosition: () => rerenderKeepingPosition(render),
+  setStatus,
+  describe,
+  recordDiagnostic,
+  showResults,
+  returnFocusTo: (target) => resultsWindow.returnFocusTo(target),
+  requestExecution,
+  addRecent,
+  addActivity,
+});
 const status = requiredElement('#status', HTMLElement);
 const footerOsfVersion = requiredElement('#footer-osf-version', HTMLElement);
 const footerStarfieldVersion = requiredElement('#footer-starfield-version', HTMLElement);
@@ -817,15 +821,7 @@ function renderNavigation(): void {
       </div>${modState}`;
   } else if (activeView === 'quest-browser') {
     categoryLabel = 'QUEST CATEGORIES';
-    categoryContent = (['Base Game', 'Shattered Space', 'Free Lanes', 'Terran Armada'] as const).map((source) => {
-      const buttons = QUEST_BROWSER_CATEGORY_ORDER.filter((category) => uiPreferences.advanced || category !== 'Internal / System').map((category) => ({
-        category,
-        count: questBrowserEntries.filter((entry) => entry.source === source && entry.category === category).length,
-      })).filter(({ count }) => count > 0)
-        .map(({ category, count }) => questSidebarCategoryButton(source, category, count, questBrowserSource === source && questBrowserCategory === category))
-        .join('');
-      return `<div class="sidebar-source-heading quest-source-heading">${escapeHtml(source)}</div>${buttons}`;
-    }).join('');
+    categoryContent = questView.sidebarHtml();
   } else if (activeView === 'custom') {
     categoryLabel = 'INCLUDED';
     categoryContent = batchCommander.includedEntries().map((entry) => `<button class="nav-button" type="button" data-included-batch="${escapeHtml(entry.name)}" title="${escapeHtml(entry.file)}"><span>${escapeHtml(entry.file)}</span><span class="nav-count">${entry.commandCount}</span></button>`).join('');
@@ -879,20 +875,6 @@ function sidebarCatalogButton(catalog: ModCatalogSummary, active: boolean): stri
   const availableCount = catalog.recordsLoaded ? catalog.entries.length : catalog.reportedCount;
   const count = availableCount > 0 ? availableCount.toLocaleString() : catalog.cached ? '0' : '…';
   return `<button class="nav-button${active ? ' is-active' : ''}" type="button" data-id-category="${escapeHtml(catalog.key)}" title="${escapeHtml(catalog.plugin)}"><span>${escapeHtml(catalog.name)}</span><span class="nav-count">${count}</span></button>`;
-}
-
-function selectQuestBrowserCategory(source: string | undefined, category: string | undefined): boolean {
-  if (!category || !QUEST_BROWSER_CATEGORY_ORDER.includes(category as typeof QUEST_BROWSER_CATEGORY_ORDER[number])) return false;
-  if (source !== 'Base Game' && source !== 'Shattered Space' && source !== 'Free Lanes' && source !== 'Terran Armada') return false;
-  questBrowserSource = source;
-  questBrowserCategory = category;
-  selectedQuestKey = null;
-  render();
-  return true;
-}
-
-function questSidebarCategoryButton(source: QuestBrowserEntry['source'], category: string, count: number, active: boolean): string {
-  return `<button class="nav-button${active ? ' is-active' : ''}" type="button" data-quest-source="${escapeHtml(source)}" data-quest-category="${escapeHtml(category)}" title="${escapeHtml(category)}"><span>${escapeHtml(category)}</span><span class="nav-count">${count.toLocaleString()}</span></button>`;
 }
 
 function idBrowserCategoryCount(value: string): number {
@@ -954,7 +936,7 @@ function viewTitle(): string {
   if (query && activeView !== 'custom' && activeView !== 'activity') return 'Search Results';
   if (activeView === 'favorites') return 'Favorites';
   if (activeView === 'recent') return 'Recent Commands';
-  if (activeView === 'quest-browser') return questBrowserCategory === 'all' ? 'All Quests' : questBrowserCategory;
+  if (activeView === 'quest-browser') return questView.categoryTitle();
   if (activeView === 'id-browser') return idBrowserCategory === 'all' ? 'All Included IDs' : activeIdBrowserCategory().label;
   if (activeView === 'mod-browser') return modBrowserSort==='category' ? (modBrowserCategory==='Cells'?'Cells / Teleport':modBrowserCategory||'All Mod Categories') : modCatalogs.find((catalog) => catalog.key === idBrowserCategory)?.name ?? 'Installed Mods';
   if (activeView === 'activity') return 'Command Log';
@@ -1040,19 +1022,6 @@ async function readOfficialPluginLoadOrder(): Promise<PluginLoadOrderReply | nul
   // A request made before the bridge/game is ready must not poison later views.
   if (!reply && officialLoadOrderLoading === pending) officialLoadOrderLoading = null;
   return reply;
-}
-
-async function refreshQuestAvailability(): Promise<void> {
-  officialLoadOrderLoading = null;
-  const reply = await readOfficialPluginLoadOrder();
-  if (!reply) {
-    setStatus('Could not read the active plugin load order. Try Refresh Quest Plugins again once CCC is connected.', 'error');
-    return;
-  }
-  questBrowserEntries = resolvePackagedQuestCatalog(questBrowserEntries, reply);
-  recordDiagnostic('quest-plugin-refresh', JSON.stringify({ pluginCount: reply.plugins?.length, owners: reply.plugins?.filter(plugin => ['shatteredspace.esm', 'sfbgs00d.esm', 'sfbgs050.esm'].includes(plugin.plugin.toLowerCase())) }));
-  rerenderKeepingPosition(render);
-  setStatus('Quest plugin IDs refreshed from the active load order.', 'normal');
 }
 
 function ensureIdCatalogLoaded(): Promise<void> {
@@ -1180,24 +1149,6 @@ async function scanModCatalogs(): Promise<void> {
     modCatalogScanCancelRequested = false;
     render();
   }
-}
-
-function ensureQuestBrowserLoaded(): Promise<void> {
-  if (questBrowserLoaded) return Promise.resolve();
-  if (questBrowserLoading) return questBrowserLoading;
-  questBrowserLoading = import('./quest-browser')
-    .then(async ({ QUEST_BROWSER_ENTRIES }) => {
-      questBrowserEntries = resolvePackagedQuestCatalog(QUEST_BROWSER_ENTRIES, await readOfficialPluginLoadOrder());
-      questBrowserLoaded = true;
-    })
-    .catch((error) => {
-      setStatus(`Quest Browser data could not be loaded: ${describe(error)}`, 'error');
-    })
-    .finally(() => {
-      questBrowserLoading = null;
-      if (activeView === 'quest-browser') render();
-    });
-  return questBrowserLoading;
 }
 
 function ensureEngineCommandLibraryLoaded(): Promise<void> {
@@ -1359,12 +1310,8 @@ function render(): void {
     if (commandCategory === 'Untested' || commandCategory === 'Advanced Settings') commandCategory = CATEGORY_ORDER[0];
     if (!visibleIdCategory(idBrowserCategory, false)) { idBrowserCategory = 'all'; idBrowserSelected = null; }
     if (idBrowserSelected && !visibleIdRecord(idBrowserSelected, false) && !(activityItemContext && sameActivityItem(idBrowserSelected, activityItemContext.entry))) idBrowserSelected = null;
-    if (questBrowserCategory === 'Internal / System') { questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER[0]; selectedQuestKey = null; }
   }
-  if (activeView === 'quest-browser' && questBrowserLoaded && !query && !questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === questBrowserCategory && visibleQuestRecord(entry, uiPreferences.advanced))) {
-    questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER.find((category) => questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === category && visibleQuestRecord(entry, uiPreferences.advanced))) ?? QUEST_BROWSER_CATEGORY_ORDER[0];
-    selectedQuestKey = null;
-  }
+  questView.keepSelectionVisible();
   syncSearchClear(search, searchClear);
   renderNavigation();
   const activeModSelected = modCatalogs.some((catalog) => catalog.key === idBrowserCategory);
@@ -1462,12 +1409,12 @@ function render(): void {
     commandList.classList.remove('is-compact-command-layout');
     customPanel.hidden = true;
     commandList.hidden = false;
-    if (!questBrowserLoaded) {
+    if (!questView.isLoaded()) {
       clearForDatasetLoad();
-      void ensureQuestBrowserLoaded();
+      void questView.ensureLoaded();
       return;
     }
-    renderQuestBrowser();
+    questView.render();
     return;
   }
 
@@ -1532,162 +1479,6 @@ function render(): void {
 
   commandList.innerHTML = renderCompactCommandLayout(commands);
   if (activeView === 'favorites' && selectedFavoriteIdKey) bindIdBrowserSelectionActions(commandList);
-}
-
-function questBrowserMatches(entry: QuestBrowserEntry): boolean {
-  if (!visibleQuestRecord(entry, uiPreferences.advanced)) return false;
-  if (!query) {
-    if (questBrowserSource !== 'all' && entry.source !== questBrowserSource) return false;
-    if (questBrowserCategory !== 'all' && entry.category !== questBrowserCategory) return false;
-    return true;
-  }
-  const haystack = [
-    entry.quest,
-    entry.editorId,
-    entry.questId,
-    entry.source,
-    entry.category,
-    entry.requirement ?? '',
-    ...entry.stages.map(String),
-  ].flatMap(value => [value, typeof translateUiText==='function'?translateUiText(String(value??'')):value]).join(' ').toLowerCase();
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return terms.every((term) => haystack.includes(term));
-}
-
-function questBrowserVariantLabel(entry: Pick<QuestBrowserEntry, 'editorId'>): string {
-  if (entry.editorId.toUpperCase() === 'MQ101') return 'ORIGINAL STORY QUEST';
-  if (/^MQ401[A-J]$/i.test(entry.editorId)) return 'NEW GAME PLUS VARIANT';
-  return '';
-}
-
-function questBrowserEntryKey(entry: QuestBrowserEntry): string {
-  return `${entry.source}::${entry.plugin.toLowerCase()}:${entry.localFormId.toUpperCase()}`;
-}
-
-function renderQuestBrowserRow(entry: QuestBrowserEntry): string {
-  const key = questBrowserEntryKey(entry);
-  return `<button class="quest-browser-row${devFeedbackTestedClass({ kind: 'Quest', name: entry.quest, id: entry.questId, localId: entry.localFormId, source: entry.plugin })}${selectedQuestKey === key ? ' is-selected' : ''}" type="button" data-select-quest="${escapeHtml(key)}" role="option" aria-selected="${selectedQuestKey === key}">
-    <strong title="${escapeHtml(entry.quest)}">${escapeHtml(entry.quest)}</strong>
-  </button>`;
-}
-
-function renderQuestBrowserSelection(entry: (Pick<QuestBrowserEntry, 'quest' | 'editorId' | 'questId' | 'stages' | 'requirement' | 'category' | 'internal'> & { source: string; stagesScanned?: boolean; available?: boolean }) | undefined, modQuest = false): string {
-  if (!entry) {
-    return `<aside class="quest-browser-selection quest-browser-selection--empty" aria-label="Selected quest">
-      <span class="osf-eyebrow">SELECTED QUEST</span>
-      <h3>Select a quest</h3>
-      <span>Choose a quest from the compact list to see its information, commands, and recorded stages.</span>
-    </aside>`;
-  }
-
-  const questActionsReady = nativeBackendReady && entry.available !== false;
-  const scannedStagesKnown = !modQuest || entry.stagesScanned === true;
-  const progress = questProgressSnapshots.get(normalizedQuestId(entry.questId));
-  const stages = entry.stages.map((stage) => {
-    const command = `setstage ${entry.questId} ${stage}`;
-    const isCurrent = progress?.currentStage === stage;
-    const isDone = progress?.completedStages.has(stage) ?? false;
-    const stateClass = isCurrent ? ' quest-stage-button--current' : isDone ? ' quest-stage-button--done' : progress ? ' quest-stage-button--unset' : '';
-    const stateLabel = isCurrent ? 'CURRENT' : isDone ? 'DONE' : progress ? 'NOT SET' : 'STAGE';
-    return `<button class="quest-stage-button${stateClass}" type="button" data-quest-command="${escapeHtml(command)}" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}" data-quest-stage="${stage}"${questActionsReady ? '' : ' disabled'}>
-      <span>${stateLabel}</span><strong>${stage}</strong>
-    </button>`;
-  }).join('');
-
-  const requirement = entry.requirement
-    ? `<span class="quest-browser-requirement">${escapeHtml(entry.requirement)}</span>`
-    : '';
-  const internal = entry.internal
-    ? '<span class="quest-browser-internal">SUPPORT / INTERNAL QUEST</span>'
-    : '';
-  const variantLabel = questBrowserVariantLabel(entry);
-  const variant = variantLabel
-    ? `<span class="quest-browser-variant">${escapeHtml(variantLabel)}</span>`
-    : '';
-  const flags = requirement || internal || variant
-    ? `<span class="quest-browser-selection-flags">${requirement}${internal}${variant}</span>`
-    : '';
-
-  return `
-    <aside class="quest-browser-selection" aria-label="Selected quest">
-      <div class="quest-browser-selection-scroll">
-        <span class="osf-eyebrow">SELECTED QUEST</span>
-        <h3>${escapeHtml(entry.quest)}</h3>
-        ${flags}
-        <dl class="quest-browser-metadata">
-          <div><dt>Source</dt><dd>${escapeHtml(entry.source)}</dd></div>
-          ${uiPreferences.advanced ? `<div><dt>Category</dt><dd>${escapeHtml(entry.category)}</dd></div>
-          <div><dt>Editor ID</dt><dd><code>${escapeHtml(entry.editorId)}</code></dd></div>
-          <div><dt>Form ID</dt><dd>${entry.available === false ? 'Required plugin is not active' : `<code>${escapeHtml(entry.questId)}</code>`}</dd></div>` : ''}
-          <div><dt>Stages</dt><dd>${modQuest && !scannedStagesKnown ? 'Scan again to load stages' : entry.stages.length.toLocaleString()}</dd></div>
-        </dl>
-        <div class="quest-browser-actions">
-          ${devFeedbackButton({ kind: 'Quest', name: entry.quest, id: entry.questId, source: entry.source, category: entry.category })}
-          ${!modQuest && entry.available === false ? '<button class="osf-btn osf-btn--sm" type="button" data-refresh-quest-plugins>Refresh Quest Plugins</button>' : ''}
-          ${activeCatalogPicker?.browser === 'quest' && entry.available !== false ? `<button class="osf-btn osf-btn--sm osf-btn--osf-accent" type="button" data-use-quest-id="${escapeHtml(entry.questId)}" data-use-quest-title="${escapeHtml(entry.quest)}">Use This Quest</button>` : ''}
-          <button class="osf-btn osf-btn--sm" type="button" data-quest-inspect="${modQuest && !scannedStagesKnown ? 'stage' : 'history'}" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Inspect Quest State</button>
-          <button class="osf-btn osf-btn--sm osf-btn--ghost" type="button" data-copy-text="${escapeHtml(entry.questId)}"${entry.available === false ? ' disabled' : ''}>Copy Quest ID</button>
-        </div>
-        <div class="quest-browser-action-note"><strong>QUEST COMMANDS</strong><span>These commands change save-game state. Start may not add a visible mission until a stage is activated. Reset removes it from the log without restarting it. Make a manual save first.</span></div>
-        <div class="quest-browser-state-actions">
-          <button class="osf-btn osf-btn--sm" type="button" data-quest-action="start" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Start Quest</button>
-          <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-quest-action="stop" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Stop Quest</button>
-          <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-quest-action="complete" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Complete Quest</button>
-          <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-quest-action="reset" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Reset Quest</button>
-        </div>
-        ${modQuest ? `<div class="mod-quest-stage-controls">
-          <label><span class="osf-eyebrow">SET QUEST STAGE</span><input class="osf-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" aria-label="Quest stage number" placeholder="Known stage number" data-mod-quest-stage-input></label>
-          <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-mod-quest-set-stage data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Set Stage</button>
-          <p>${scannedStagesKnown ? 'Choose a recorded stage below, or enter a known stage number.' : 'Stage data is unavailable. Scan Mods again, or enter a known stage from the mod author.'} Setting a stage can skip scripts, dialogue, rewards, or prerequisites. Save first.</p>
-        </div>
-        ${scannedStagesKnown ? `<div class="quest-browser-stage-label"><span class="osf-eyebrow">ALL RECORDED STAGES</span></div><div class="quest-stage-grid">${stages || '<div class="quest-browser-no-stages">No explicit stage indexes were found in this quest record.</div>'}</div>` : ''}` : `
-        <div class="quest-browser-stage-label"><span class="osf-eyebrow">ALL RECORDED STAGES</span><span>Setting a stage can skip scripts, dialogue, rewards, or prerequisites. Save first.</span></div>
-        <div class="quest-stage-grid">${stages || '<div class="quest-browser-no-stages">No explicit stage indexes were found in this quest record.</div>'}</div>`}
-      </div>
-    </aside>`;
-}
-
-function renderQuestBrowserResults(entries: QuestBrowserEntry[]): string {
-  const selected = entries.find((entry) => questBrowserEntryKey(entry) === selectedQuestKey);
-  return `<div class="quest-browser-workspace">
-    <div class="quest-browser-list" role="listbox" aria-label="Quests">
-    ${entries.map(renderQuestBrowserRow).join('')}
-    </div>
-    ${renderQuestBrowserSelection(selected)}
-  </div>`;
-}
-
-function renderQuestBrowser(): void {
-  const matches = questBrowserEntries.filter(questBrowserMatches);
-  const visibleStageCount = matches.reduce((total, entry) => total + entry.stages.length, 0);
-  resultCount.textContent = query
-    ? `${matches.length.toLocaleString()} matching quests / ${visibleStageCount.toLocaleString()} stages`
-    : `${matches.length.toLocaleString()} quests / ${visibleStageCount.toLocaleString()} stages`;
-
-  const selectionBanner = activeCatalogPicker?.browser === 'quest'
-    ? `<section class="browser-selection-banner osf-card"><div><strong>CHOOSE A QUEST</strong><span>Select a quest below to fill the original command field. No quest command will run.</span></div><button class="osf-btn osf-btn--sm osf-btn--ghost" type="button" data-cancel-catalog-picker>Cancel Selection</button></section>`
-    : '';
-
-  if (matches.length === 0) {
-    commandList.innerHTML = `<div class="quest-browser-panel${selectionBanner ? ' is-selecting' : ''}">${selectionBanner}<div class="empty-state"><p class="osf-eyebrow">NO QUESTS</p><h3>No matching quest</h3><p>Try a quest name, Editor ID, Form ID, source, or stage number.</p></div></div>`;
-    return;
-  }
-
-  commandList.innerHTML = `<div class="quest-browser-panel${selectionBanner ? ' is-selecting' : ''}">${selectionBanner}${renderQuestBrowserResults(matches)}</div>`;
-}
-
-function selectQuest(key: string, focusRow = false): void {
-  const entry = questBrowserEntries.find((candidate) => questBrowserEntryKey(candidate) === key);
-  if (!entry) return;
-  selectedQuestKey = key;
-  commandList.querySelectorAll<HTMLElement>('[data-select-quest]').forEach((row) => {
-    const selected = row.dataset.selectQuest === key;
-    row.classList.toggle('is-selected', selected);
-    row.setAttribute('aria-selected', String(selected));
-  });
-  const detail = commandList.querySelector<HTMLElement>('.quest-browser-selection');
-  if (detail) detail.outerHTML = renderQuestBrowserSelection(entry);
-  if (focusRow) commandList.querySelector<HTMLElement>(`[data-select-quest="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 
 function renderCommandCard(command: CommandDefinition, detailView = false): string {
@@ -2002,105 +1793,6 @@ async function prepareEffectiveTotalExecution(definition: CommandDefinition, bui
   }
 }
 
-function normalizedQuestId(value: string): string {
-  return value.trim().toUpperCase().padStart(8, '0');
-}
-
-async function readQuestValue(questId: string, operation: QuestReadOperation, stage?: number): Promise<number | boolean> {
-  if (!window.osfui?.request) throw new Error('OSF UI native request API is unavailable');
-  const reply = await window.osfui.request<QuestReadReply>('console.command-center.questRead', {
-    questId,
-    operation,
-    ...(stage === undefined ? {} : { stage }),
-  });
-  if (!reply?.ok || reply.operation !== operation) throw new Error('Native backend did not return the requested quest-state value');
-  return reply.value;
-}
-
-async function inspectQuest(
-  questIdValue: string,
-  title: string,
-  mode: 'stage' | 'history',
-  definition?: CommandDefinition,
-  preserveScrollTop?: number,
-): Promise<void> {
-  const questId = normalizedQuestId(questIdValue);
-  const command = mode === 'history' ? `sqs ${questId}` : `getstage ${questId}`;
-  const resultTitle = mode === 'history' ? `${title} — Stage History` : `${title} — Current Stage`;
-  const execution: PendingExecution = {
-    command,
-    definition: definition ?? {
-      id: `quest-browser-${mode}-${questId}`,
-      title: resultTitle,
-      category: 'Quests',
-      description: 'Read quest state directly from Starfield.',
-      command,
-      testStatus: 'untested',
-    },
-    rememberRecent: definition !== undefined,
-  };
-
-  showResults(resultTitle, command, '', 'loading');
-  setStatus(`Reading ${title} quest state...`, 'working');
-  try {
-    await ensureQuestBrowserLoaded();
-    const scannedQuest = idCatalog.find((candidate) => candidate.source === 'mod' && candidate.type === 'QUST' && normalizedQuestId(candidate.value) === questId);
-    const entry = scannedQuest && Array.isArray(scannedQuest.questStages)
-      ? { quest: scannedQuest.label, editorId: scannedQuest.editorId ?? 'Not provided', questId, stages: scannedQuest.questStages }
-      : questBrowserEntries.find((candidate) => normalizedQuestId(candidate.questId) === questId);
-    if (mode === 'history' && !entry) {
-      throw new Error('Stage History needs recorded stages. Run Scan Mods again to load mod quest stages.');
-    }
-
-    if (entry && 'available' in entry && entry.available === false) throw new Error('The required quest plugin is not active.');
-    const currentStage = Number(await readQuestValue(questId, 'currentStage'));
-    const running = Boolean(await readQuestValue(questId, 'isRunning'));
-    const completed = Boolean(await readQuestValue(questId, 'isCompleted'));
-    const state = completed ? 'Completed' : running ? 'Running' : 'Stopped or not started';
-    const heading = [
-      `Quest: ${entry?.quest ?? title}`,
-      `Editor ID: ${entry?.editorId ?? (idBrowserSelected?.value === questId ? idBrowserSelected.editorId : undefined) ?? 'Not in packaged catalog'}`,
-      `Form ID: ${questId}`,
-      `State: ${state}`,
-      `Current/highest completed stage: ${currentStage}`,
-    ];
-
-    let output = heading.join('\n');
-    if (mode === 'history' && entry) {
-      const history: string[] = [];
-      const completedStages = new Set<number>();
-      for (let index = 0; index < entry.stages.length; index += 1) {
-        const stage = entry.stages[index];
-        const done = Boolean(await readQuestValue(questId, 'isStageDone', stage));
-        if (done) completedStages.add(stage);
-        history.push(`${done ? '(done)' : '(not set)'}\t${stage}`);
-        if ((index + 1) % 10 === 0 || index + 1 === entry.stages.length) {
-          setStatus(`Reading ${title}: ${index + 1} of ${entry.stages.length} recorded stages...`, 'working');
-        }
-      }
-      questProgressSnapshots.set(questId, { currentStage, completedStages });
-      output += `\n\nRecorded stages (${entry.stages.length}):\n${history.join('\n')}`;
-    }
-
-    showResults(resultTitle, command, output, 'ready');
-    setStatus('Quest inspection complete. Results saved in Command Log.', 'success');
-    if (definition) addRecent(definition.id);
-    addActivity(execution, 'success', `Result: ${output}`);
-    if (activeView === 'recent' || activeView === 'activity' || activeView === 'quest-browser' || activeView === 'mod-browser') {
-      render();
-      if (activeView === 'quest-browser' && preserveScrollTop !== undefined) {
-        const questList = commandList.querySelector<HTMLElement>('.quest-browser-list');
-        if (questList) questList.scrollTop = preserveScrollTop;
-      }
-    }
-  } catch (error) {
-    const message = describe(error);
-    showResults(resultTitle, command, message, 'error');
-    setStatus(message, 'error');
-    addActivity(execution, 'error', message);
-  }
-}
-
 async function executeConsole(execution: PendingExecution): Promise<void> {
   const command = execution.command.trim();
   if (!command) {
@@ -2114,7 +1806,7 @@ async function executeConsole(execution: PendingExecution): Promise<void> {
 
   if (execution.definition?.id === 'get-quest-stage' || execution.definition?.id === 'show-quest-stages') {
     const questId = command.split(/\s+/).at(-1) ?? '';
-    await inspectQuest(
+    await questView.inspect(
       questId,
       execution.definition.title,
       execution.definition.id === 'show-quest-stages' ? 'history' : 'stage',
@@ -2476,7 +2168,7 @@ function renderIdBrowserSelection(): string {
       <button class="favorite-button id-browser-favorite${isFavorite ? ' is-favorite' : ''}" type="button" data-id-favorite-toggle="${escapeHtml(favoriteKey)}" aria-pressed="${isFavorite}" aria-label="${isFavorite ? 'Remove from favorites' : 'Add to favorites'}">${isFavorite ? '★' : '☆'}</button>
       ${entry.editorId ? `<button class="osf-btn osf-btn--sm" type="button" data-copy-id-browser-id="${escapeHtml(entry.editorId)}">Copy Editor ID</button>` : ''}
     </div>`;
-    return renderQuestBrowserSelection(quest, true)
+    return questView.selectionHtml(quest, true)
       .replace('class="quest-browser-selection"', 'class="quest-browser-selection mod-quest-selection"')
       .replace(/(\s*<\/div>\s*<\/aside>)$/, footer + '$1');
   }
@@ -2929,9 +2621,7 @@ function openPackagedFormSearch(definition: CommandDefinition): void {
 
   if (recordType === 'QUST') {
     activeView = 'quest-browser';
-    questBrowserSource = 'all';
-    questBrowserCategory = 'all';
-    selectedQuestKey = null;
+    questView.showAllQuests();
     idBrowserRecordTypeFilter = '';
     render();
     setStatus(`Showing included quest records matching “${searchText}”.`, 'success');
@@ -2977,9 +2667,7 @@ function openCatalogPicker(command: CommandDefinition, input: CommandInput): voi
   search.value = '';
   if (browserPicker.browser === 'quest') {
     activeView = 'quest-browser';
-    questBrowserSource = 'all';
-    questBrowserCategory = 'all';
-    selectedQuestKey = null;
+    questView.showAllQuests();
     render();
     setStatus('Choose a quest to fill the command field. No quest command will run.', 'normal');
     return;
@@ -3028,8 +2716,8 @@ async function openQuestStagePicker(commandId: string, inputKey: string, questIn
   if (!(questInput instanceof HTMLInputElement)) return;
   const questId = questInput.value.trim().toUpperCase().padStart(8, '0');
   setStatus('Loading recorded quest stages...', 'working');
-  await ensureQuestBrowserLoaded();
-  const quest = questBrowserEntries.find((entry) => entry.questId.toUpperCase() === questId);
+  await questView.ensureLoaded();
+  const quest = questView.findByFormId(questId);
   if (!quest) {
     setStatus('That Quest ID is not in the packaged Quest Browser.', 'error');
     questInput.focus();
@@ -3070,10 +2758,7 @@ function switchView(view: string): void {
   if (view === 'quest-browser') {
     // Re-entering the browser uses the current game session, not an old snapshot.
     officialLoadOrderLoading = null;
-    questBrowserLoaded = false;
-    questBrowserSource = 'Base Game';
-    questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER[0];
-    selectedQuestKey = null;
+    questView.reset();
   }
   render();
   if (view === 'custom') batchCommander.open();
@@ -3143,7 +2828,7 @@ navigation.addEventListener('click', async (event) => {
   }
 
   const questButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-quest-category]');
-  if (questButton) selectQuestBrowserCategory(questButton.dataset.questSource, questButton.dataset.questCategory);
+  if (questButton) questView.selectCategory(questButton.dataset.questSource, questButton.dataset.questCategory);
 });
 
 (['commands', 'id-browser', 'mod-browser', 'quest-browser', 'activity', 'custom'] as const).forEach((view) => {
@@ -3304,7 +2989,7 @@ commandList.addEventListener('click', (event) => {
 
   const questRow = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-select-quest]');
   if (questRow?.dataset.selectQuest) {
-    selectQuest(questRow.dataset.selectQuest, true);
+    questView.selectQuest(questRow.dataset.selectQuest, true);
     return;
   }
 
@@ -3320,109 +3005,7 @@ commandList.addEventListener('click', (event) => {
     return;
   }
 
-  if ((event.target as Element | null)?.closest('[data-refresh-quest-plugins]')) {
-    void refreshQuestAvailability();
-    return;
-  }
-  const questInspectButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-quest-inspect]');
-  if (questInspectButton?.dataset.questInspect && questInspectButton.dataset.questId && questInspectButton.dataset.questTitle) {
-    const mode = questInspectButton.dataset.questInspect === 'history' ? 'history' : 'stage';
-    const inspectedQuestId = questInspectButton.dataset.questId;
-    resultsWindow.returnFocusTo(() => [...commandList.querySelectorAll<HTMLButtonElement>('[data-quest-inspect]')]
-      .find((button) => button.dataset.questId === inspectedQuestId) ?? null);
-    const questListScrollTop = commandList.querySelector<HTMLElement>('.quest-browser-list')?.scrollTop;
-    void inspectQuest(questInspectButton.dataset.questId, questInspectButton.dataset.questTitle, mode, undefined, questListScrollTop);
-    return;
-  }
-
-  const questActionButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-quest-action]');
-  if (questActionButton?.dataset.questAction && questActionButton.dataset.questId && questActionButton.dataset.questTitle) {
-    const actions = {
-      start: {
-        verb: 'startquest', label: 'Start', status: 'needs-adjustment' as const,
-        description: 'Start the selected quest. Some quests need a stage before they appear in the quest log.',
-        warning: 'StartQuest can begin content before its prerequisites are ready. Some quests do not become visible until a stage is set. Make a manual save before continuing.',
-      },
-      stop: {
-        verb: 'stopquest', label: 'Stop', status: 'verified' as const,
-        description: 'Stop the selected quest without clearing its recorded stages.',
-        warning: 'StopQuest can leave scripts, scenes, NPC state, and linked quests inconsistent. Make a manual save before continuing.',
-      },
-      complete: {
-        verb: 'completequest', label: 'Complete', status: 'verified' as const,
-        description: 'Request completion of the selected quest. Not every quest supports generic completion.',
-        warning: 'CompleteQuest can skip objectives, dialogue, scripts, scenes, and rewards, and some quests do not accept generic completion. Make a manual save before continuing.',
-      },
-      reset: {
-        verb: 'resetquest', label: 'Reset', status: 'verified' as const,
-        description: 'Clear recorded stages and remove the selected quest from the quest log. This does not restart it.',
-        warning: 'ResetQuest clears recorded stages and removes the quest from the log without restarting it. Existing NPC, scene, and world changes may remain. Use only on a backup save.',
-      },
-    };
-    const action = actions[questActionButton.dataset.questAction as keyof typeof actions];
-    if (!action) return;
-    const command = `${action.verb} ${questActionButton.dataset.questId}`;
-    const definition: CommandDefinition = {
-      id: `quest-browser-${questActionButton.dataset.questAction}-${questActionButton.dataset.questId}`,
-      title: `${action.label} ${questActionButton.dataset.questTitle}`,
-      category: 'Quests',
-      description: action.description,
-      command,
-      warning: action.warning,
-      risk: 'danger',
-      testStatus: action.status,
-      verifyInGame: true,
-    };
-    requestExecution({ command, definition, rememberRecent: false });
-    return;
-  }
-
-
-  const modStageButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-mod-quest-set-stage]');
-  if (modStageButton?.dataset.questId && modStageButton.dataset.questTitle) {
-    const input = modStageButton.closest('.mod-quest-stage-controls')?.querySelector<HTMLInputElement>('[data-mod-quest-stage-input]');
-    const rawStage = input?.value.trim() ?? '';
-    const stage = Number(rawStage);
-    if (!/^\d{1,5}$/.test(rawStage) || !Number.isInteger(stage) || stage < 0 || stage > 65535) {
-      setStatus('Enter a quest stage from 0 through 65535.', 'error');
-      input?.focus();
-      return;
-    }
-    const command = `setstage ${modStageButton.dataset.questId} ${stage}`;
-    const definition: CommandDefinition = {
-      id: `mod-quest-stage-${modStageButton.dataset.questId}-${stage}`,
-      title: `${modStageButton.dataset.questTitle} — Stage ${stage}`,
-      category: 'Quests',
-      description: 'Set the selected mod quest to a known stage.',
-      command,
-      warning: 'SetStage can bypass dialogue, scripts, rewards, scenes, or prerequisites. A manually entered stage may not exist in this quest. Make a manual save and use a stage documented for this quest.',
-      risk: 'danger',
-      testStatus: 'untested',
-      verifyInGame: true,
-    };
-    requestExecution({ command, definition, rememberRecent: false });
-    return;
-  }
-
-  const questButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-quest-command]');
-  if (questButton?.dataset.questCommand && questButton.dataset.questTitle && questButton.dataset.questStage) {
-    const questTitle = questButton.dataset.questTitle;
-    const stage = Number(questButton.dataset.questStage);
-    const command = questButton.dataset.questCommand;
-    const definition: CommandDefinition = {
-      id: `quest-browser-stage-${command.replace(/\s+/g, '-').toLowerCase()}`,
-      title: `${questTitle} — Stage ${stage}`,
-      category: 'Quests',
-      description: `Set ${questTitle} directly to stage ${stage}.`,
-      command,
-      warning: 'SetStage can bypass dialogue, scripts, rewards, scenes, or prerequisites. Make a manual save and use this only to skip past a quest step that is already stuck.',
-      risk: 'danger',
-      testStatus: 'untested',
-      verifyInGame: true,
-    };
-    requestExecution({ command, definition, rememberRecent: false });
-    return;
-  }
+  if (questView.handleClick(event.target as Element | null)) return;
 
   const cautionButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-caution]');
   if (cautionButton?.dataset.caution) {
@@ -3755,7 +3338,7 @@ async function connectNativeBackend(): Promise<boolean> {
     nativeBackendReady = true;
     if (!wasReady) {
       officialLoadOrderLoading = null;
-      questBrowserLoaded = false;
+      questView.invalidate();
     }
     if (idCatalogLoaded && !idCatalogLoadOrderKnown) {
       idCatalogLoaded = false;

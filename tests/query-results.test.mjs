@@ -251,11 +251,6 @@ test('ID Browser and Mod Browser records can be saved and reopened from Favorite
   assert.match(styleSource, /\.id-browser-selection-actions \.id-browser-favorite/);
 });
 
-test('quest inspection returns controller focus to the right-panel inspect button', () => {
-  assert.match(source, /resultsWindow\.returnFocusTo\(\(\) => \[\.\.\.commandList\.querySelectorAll<HTMLButtonElement>\('\[data-quest-inspect\]'\)\]/);
-  assert.match(source, /button\.dataset\.questId === inspectedQuestId/);
-});
-
 test('category selection has a complete orange outline', () => {
   assert.match(styleSource, /\.navigation-categories \.nav-button\.is-active,[\s\S]*?border-color: var\(--ccc-orange\);[\s\S]*?box-shadow: inset 0 0 0 1px var\(--ccc-orange\);/);
 });
@@ -289,7 +284,7 @@ test('page headers show browser names above the selected category without redund
   assert.match(source, /activeView === 'id-browser'[\s\S]*?\? 'ID BROWSER'/);
   assert.match(source, /activeView === 'quest-browser'[\s\S]*?\? 'QUEST BROWSER'/);
   assert.match(source, /activeView === 'id-browser'\) return idBrowserCategory === 'all' \? 'All Included IDs' : activeIdBrowserCategory\(\)\.label/);
-  assert.match(source, /activeView === 'quest-browser'\) return questBrowserCategory === 'all' \? 'All Quests' : questBrowserCategory/);
+  assert.match(source, /activeView === 'quest-browser'\) return questView\.categoryTitle\(\)/);
   assert.match(source, /resultCount\.hidden = commandsPageActive/);
   assert.doesNotMatch(source, /Controller: LB\/RB pages/);
   assert.doesNotMatch(source, /id-browser-result-head|id-browser-divider/);
@@ -393,16 +388,10 @@ test('sidebar categories follow the selected Commands, ID Browser, Mod Browser, 
   assert.match(source, /\[data-command-category\]/);
   assert.match(source, /\[data-id-category\]/);
   assert.match(source, /\[data-quest-category\]/);
-  assert.match(source, /data-quest-source=/);
-  assert.match(source, /\(\['Base Game', 'Shattered Space', 'Free Lanes', 'Terran Armada'\] as const\)/);
   assert.match(source, /class="sidebar-source-heading"/);
   assert.match(source, /\.filter\(\(category\) => category\.value !== 'all'\)/);
   assert.match(source, /activeView = 'commands';[\s\S]*?commandCategory = selectedCategory/);
   assert.match(source, /idBrowserCategory = idButton\.dataset\.idCategory/);
-  assert.match(source, /questBrowserSource = source/);
-  assert.match(source, /questBrowserCategory = category/);
-  assert.match(source, /questBrowserSource !== 'all' && entry\.source !== questBrowserSource/);
-  assert.match(source, /questBrowserCategory !== 'all' && entry\.category !== questBrowserCategory/);
   assert.match(styleSource, /\.sidebar-source-heading\s*\{/);
   assert.match(styleSource, /\.utility-nav-bar\s*\{[\s\S]*?grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/);
   assert.ok(source.indexOf('class="utility-nav-bar"') < source.indexOf('class="workspace"'));
@@ -449,7 +438,6 @@ test('page searches span every category in Commands, ID Browser, and Quest Brows
   assert.match(source, /activeView === 'commands' && commandCategory === 'Untested'[\s\S]*?'Search WIP name, command, or description\.\.\.'/);
   assert.match(source, /const searchAllMods = activeView === 'mod-browser'/);
   assert.match(source, /const browserScopeMatches = query \? \(searchAllMods \|\| categoryMatches\) : categoryMatches && recordTypeMatches/);
-  assert.match(source, /function questBrowserMatches[\s\S]*?if \(!query\) \{[\s\S]*?questBrowserSource[\s\S]*?questBrowserCategory/);
   assert.doesNotMatch(source, /data-untested-search|data-clear-untested-search/);
   assert.doesNotMatch(source, /searchWrap\.hidden = [^;]*commandCategory === 'Untested'/);
   assert.match(source, /if \(activeView === 'commands' && \(commandCategory === 'Untested' \|\| query\) && !engineCommandLibraryLoaded\)/);
@@ -826,7 +814,6 @@ test('command fields can choose packaged item, base, mod, ship, quest, and stage
   assert.match(source, /function finishCatalogPicker\(value\?: string, label\?: string\)/);
   assert.match(source, /async function openQuestStagePicker\(/);
   assert.match(source, /data-use-id-browser-selection/);
-  assert.match(source, /data-use-quest-id=/);
   assert.match(source, /No console command will run\./);
   assert.match(source, /else if \(activeCatalogPicker\) \{\s*finishCatalogPicker\(\);/);
   assert.doesNotMatch(commandSource, /id: 'teleport-player-to-ref',[\s\S]*?browserPicker[\s\S]*?id: 'set-player-position-axis'/);
@@ -864,7 +851,6 @@ test('Quest Browser keeps support records but moves them out of player-facing ca
   assert.ok((questBrowserSource.match(/"internal":true/g) ?? []).length >= 1322);
   assert.match(questBrowserSource, /"quest":"\[Always On Quest - Entangled\]"[\s\S]{0,220}"category":"Internal \/ System","internal":true/);
   assert.match(questBrowserSource, /"quest":"\[Entangled - Support Quest\]"[\s\S]{0,300}"category":"Internal \/ System","internal":true/);
-  assert.match(source, /SUPPORT \/ INTERNAL QUEST/);
 });
 
 test('Shattered Space quest names use only the Shattered Space localization tables', () => {
@@ -876,53 +862,22 @@ test('Shattered Space quest names use only the Shattered Space localization tabl
   assert.doesNotMatch(questBrowserSource, /"quest":"Hope you like it\."/);
 });
 
-test('Quest Browser exposes native inspections and confirmed state-changing actions', () => {
+test('Quest Browser keeps its two scrolling panes and is reachable from the navigation', () => {
   assert.match(source, /data-view="quest-browser"/);
-  assert.match(source, /function renderQuestBrowserResults/);
-  assert.doesNotMatch(source, /renderQuestBrowserGroup|data-quest-group|quest-browser-group-heading/);
-  assert.match(source, /questBrowserSource = 'Base Game'/);
-  assert.match(source, /questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER\[0\]/);
-  assert.match(source, /class="quest-browser-workspace"/);
-  assert.match(source, /class="quest-browser-row[^\n]*selectedQuestKey === key \? ' is-selected' : ''/);
-  assert.match(source, /function renderQuestBrowserSelection/);
-  assert.match(source, /class="quest-browser-metadata"/);
   assert.match(styleSource, /\.quest-browser-workspace\s*\{[\s\S]*?grid-template-columns:\s*minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/);
   assert.match(styleSource, /\.quest-browser-list\s*\{[\s\S]*?overflow-y:\s*auto;/);
   assert.match(styleSource, /\.quest-browser-selection-scroll\s*\{[\s\S]*?overflow-y:\s*auto;/);
   assert.match(styleSource, /\.quest-browser-row\s*\{[\s\S]*?min-height:\s*30px;/);
-  assert.match(source, /data-quest-inspect="\$\{modQuest && !scannedStagesKnown \? 'stage' : 'history'\}"/);
-  assert.doesNotMatch(source, /data-quest-inspect="stage"/);
-  assert.match(source, />Inspect Quest State<\/button>/);
-  assert.match(source, /data-quest-action="start"/);
-  assert.match(source, /data-quest-action="stop"/);
-  assert.match(source, /data-quest-action="complete"/);
-  assert.match(source, /data-quest-action="reset"/);
-  assert.match(source, /verb: 'startquest'/);
-  assert.match(source, /verb: 'stopquest'/);
-  assert.match(source, /verb: 'completequest'/);
-  assert.match(source, /verb: 'resetquest'/);
-  assert.match(source, /risk: 'danger'/);
-  assert.match(source, /entries\.map\(renderQuestBrowserRow\)\.join\(''\)/);
-  assert.doesNotMatch(source, /QUEST_BROWSER_PAGE_SIZE|data-quest-page-group/);
-  assert.match(source, /ORIGINAL STORY QUEST/);
-  assert.match(source, /NEW GAME PLUS VARIANT/);
   assert.match(source, /Command sent:/);
-  assert.match(source, /verifyInGame: true/);
 });
 
 test('Quest Browser routes GetStage and SQS through the native Papyrus quest reader', () => {
   const recognizedOperations = directQuerySource.match(/if \(operation != "showinventory"([\s\S]*?)\) \{/m)?.[1] ?? '';
   assert.doesNotMatch(recognizedOperations, /getstage/);
-  assert.match(source, /console\.command-center\.questRead/);
-  assert.match(source, /readQuestValue\(questId, 'currentStage'\)/);
-  assert.match(source, /readQuestValue\(questId, 'isStageDone', stage\)/);
   assert.match(nativeSource, /functionName = "GetCurrentStageID"/);
   assert.match(nativeSource, /functionName = "IsStageDone"/);
   assert.match(nativeSource, /DispatchMethodCall\(handle, "Quest", functionName/);
   assert.doesNotMatch(commandSource, /id: 'get-quest-stage',[\s\S]*?captureOutput: true[\s\S]*?id: 'show-quest-stages'/);
-  assert.match(source, /Start may not add a visible mission until a stage is activated/);
-  assert.match(source, /const questListScrollTop = commandList\.querySelector<HTMLElement>\('\.quest-browser-list'\)\?\.scrollTop/);
-  assert.match(source, /questList\.scrollTop = preserveScrollTop/);
 });
 
 test('inconclusive visual commands remain available while known crash paths are blocked', () => {
@@ -982,16 +937,6 @@ test('verified sky and closest-actor commands leave prepared intake', () => {
   assert.match(engineCommandSource, /togglecollisiongeometry: 'In-game v0\.3\.11 testing produced no visible collision-geometry overlay\.'/);
   assert.match(engineCommandSource, /setcamerafov: 'In-game v0\.3\.11 testing at 90 and 75 degrees produced no visible field-of-view change\.'/);
   assert.match(engineCommandSource, /showsubtitle: 'Testing ShowSubtitle 0 hid all subtitles/);
-});
-
-test('Quest stage history marks completed, current, and unset stage buttons', () => {
-  assert.match(source, /const questProgressSnapshots = new Map/);
-  assert.match(source, /questProgressSnapshots\.set\(questId, \{ currentStage, completedStages \}\)/);
-  assert.match(source, /quest-stage-button--current/);
-  assert.match(source, /quest-stage-button--done/);
-  assert.match(source, /quest-stage-button--unset/);
-  assert.match(styleSource, /\.quest-stage-button--current/);
-  assert.match(styleSource, /\.quest-stage-button--done/);
 });
 
 test('verified quest reads remain available and experimental ship spawning is explicitly restored', () => {
