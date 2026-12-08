@@ -1,5 +1,6 @@
 #include "MenuHotkeyBinding.h"
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -35,6 +36,15 @@ int main(int argc,char** argv){try{
     Check(!latch.Update(0x79,true,true),"Held key activated after leaving blocked screen");
     latch.Update(0x79,false,true);Check(latch.Update(0x79,true,true),"Release did not rearm");
     Check(!latch.Update(0x78,true,true),"Rebind activated held key");
+    const auto screen=[](std::initializer_list<std::string_view> menus){
+        return ScreenAllowsOpen([&](std::string_view name){for(auto menu:menus)if(menu==name)return true;return false;});
+    };
+    Check(screen({"HUDMenu"}),"Gameplay did not allow opening");
+    Check(screen({"SpaceshipHudMenu"}),"Piloting did not allow opening");
+    Check(screen({"InventoryMenu"}),"Inventory did not allow opening");
+    Check(!screen({}),"Unknown screen allowed opening");
+    for(auto blocked:{"Console","PauseMenu","OSFUI_FocusMenu","OSFSettingsMenu","DialogueMenu","TextInputMenu","LoadingMenu"})
+        Check(!screen({"HUDMenu","InventoryMenu",blocked}),"Blocked screen allowed opening");
     if(argc==2){std::ifstream input(argv[1],std::ios::binary);std::string bytes((std::istreambuf_iterator<char>(input)),{});Check(KeyboardBinding(bytes)==0x79,"Current real Controls file did not resolve F10");}
     std::cout<<"Menu hotkey binding and press tests passed\n";return 0;
 }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}}

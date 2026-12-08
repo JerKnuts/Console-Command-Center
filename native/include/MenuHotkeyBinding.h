@@ -40,6 +40,15 @@ namespace CCC::MenuHotkey {
         return result && *result>0 && *result<0xFF ? result : std::nullopt;
     }
 
+    // Screens where the saved key may open CCC: normal play (a HUD is up) and the
+    // listed game menus. Anything that takes text or is mid-transition wins.
+    template <class IsOpen>
+    bool ScreenAllowsOpen(IsOpen open) {
+        for(const auto* name:{"MainMenu","LoadingMenu","FaderMenu","Console","ConsoleNativeUIMenu","OSFSettingsMenu","OSFUI_FocusMenu","PauseMenu","MessageBoxMenu","DialogueMenu","ShipDialogueMenu","TextInputMenu","TextEntryMenu","ChargenMenu","ControlsMenu","CreationsMenu","TerminalMenu","PhotoModeMenu","SecurityMenu","SleepWaitMenu"})if(open(name))return false;
+        for(const auto* name:{"HUDMenu","SpaceshipHudMenu","DataMenu","InventoryMenu","ContainerMenu","BarterMenu","FavoritesMenu","GalaxyStarMapMenu","MapMenu","MissionMenu","SkillsMenu","ResearchMenu","ArmorCraftingMenu","WeaponsCraftingMenu","FoodCraftingMenu","DrugsCraftingMenu","IndustrialCraftingMenu","StatusMenu","PowersMenu","ShipCrewMenu","ShipCrewAssignMenu","BookMenu","DataSlateMenu","TransferMenu"})if(open(name))return true;
+        return false;
+    }
+
     struct PressLatch {
         unsigned key=0;
         bool held=true; // A new binding must be released before it can activate.

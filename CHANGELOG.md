@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Keyboard shortcut:** Fix the shortcut sometimes needing two presses. Starfield can miss the press after CCC closes, so CCC now also watches the key during normal play.
 - **Controller:** Move down through collapsed groups, such as the inventory categories in Results, instead of getting stuck on the first one.
 - **Choose Quest:** Show every quest when picking one for a command, instead of only the first category.
 

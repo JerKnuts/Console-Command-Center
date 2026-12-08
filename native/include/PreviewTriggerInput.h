@@ -59,6 +59,7 @@ namespace CCC::PreviewTriggerInput {
     }
     inline void Install(OSFUI::API::Client& client) noexcept {
         ui=&client;client.RegisterRequest("console.command-center.previewTriggerWatch",OnWatch,nullptr);
-        client.RegisterViewLifecycle(View,OnView,nullptr);
+        // OSF UI allows one lifecycle owner per view; main.cpp registers it and
+        // forwards to OnView.
     }
 }

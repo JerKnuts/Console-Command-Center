@@ -49,6 +49,7 @@ namespace
     constexpr const char* kViewId = "console.command-center/main";
     void OnOpenHotkey(const char*, const char*, void*) noexcept
     {
+        REX::INFO("CCC hotkey: Starfield reported a press");
         if (!CCC::MenuHotkey::RequestOpen(g_ui)) REX::WARN("CCC hotkey could not queue its view");
     }
 
@@ -1375,10 +1376,10 @@ namespace
         CCC::PreviewTriggerInput::Install(g_ui);
         // One lifecycle registration owns both observers; do not replace the
         // controller-preview observer with an independent hotkey callback.
-        g_ui.RegisterViewLifecycle(kViewId, [](const char* view, OSFUI::API::ViewLifecyclePhase phase, void* context) noexcept {
+        if (!g_ui.RegisterViewLifecycle(kViewId, [](const char* view, OSFUI::API::ViewLifecyclePhase phase, void* context) noexcept {
             CCC::MenuHotkey::OnView(phase);
             CCC::PreviewTriggerInput::OnView(view, phase, context);
-        }, nullptr);
+        }, nullptr)) REX::WARN("CCC could not observe its view opening and closing");
         g_ui.RegisterRequest("console.command-center.devFeedbackExport", &OnDevFeedbackExport, nullptr);
         g_ui.RegisterRequest("console.command-center.includedBatch", &OnIncludedBatch, nullptr);
         g_ui.RegisterRequest("console.command-center.translationPack", &CCC::Translations::OnRead, nullptr);

@@ -31,11 +31,10 @@ Make a manual save before changing quests or important game state. Each page has
 
 ## Menu keyboard shortcut
 
-The assigned CCC keyboard shortcut also opens CCC over inventory, containers, shops, the data menu, maps, missions, skills, research and crafting screens. Closing CCC returns to the existing menu. This uses Starfield's saved Controls binding; finish saving a rebind before using it. The menu fallback does not handle controller bindings. Pause/Controls, text-entry dialogs, loading screens and OSF Settings are excluded. The separate two-press issue remains under investigation.
+CCC watches the assigned keyboard shortcut itself, in normal play and over inventory, containers, shops, the data menu, maps, missions, skills, research and crafting screens. Closing CCC returns to the existing menu. This uses Starfield's saved Controls binding; finish saving a rebind before using it. The watcher does not handle controller bindings or key combinations. Pause/Controls, text-entry dialogs, loading screens and OSF Settings are excluded.
 
 ## Known bugs
 
-- **The CCC keybind can require two presses.** This has been reported with F10 and F11, including after closing CCC with Escape or its Close button. Switching away from Starfield and back may temporarily restore one-press opening. The cause remains under investigation.
 - **CCC can remain stuck on Loading in OSF UI.** The keybind may also stop opening CCC, particularly after repeated teleports. If this happens, wait **10–15 minutes**, then try opening CCC again; the page has recovered within the same game session in testing, but recovery is not guaranteed. If it remains stuck, restart Starfield. Native-connection retries in 1.3.36 can restore descriptions/stats after the page recovers; they do not fix the loading hang itself.
 
 ## Features

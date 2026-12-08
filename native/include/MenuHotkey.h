@@ -21,8 +21,7 @@ namespace CCC::MenuHotkey {
         return uiClient.RequestMenu("console.command-center/main",true);
     }
 
-    // Read menu state only on the engine's menu-event thread. Never enable this
-    // fallback in gameplay or in arbitrary mod dialogs / text-entry screens.
+    // Read menu state only on the engine's menu-event thread.
     class MenuEvents final : public RE::BSTEventSink<RE::MenuOpenCloseEvent> {
         RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent& event,RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override {
             const auto* ui=RE::UI::GetSingleton();
@@ -30,10 +29,7 @@ namespace CCC::MenuHotkey {
             auto open=[&](const char* name){
                 return event.menuName==RE::BSFixedString(name)?event.opening:ui->IsMenuOpen(RE::BSFixedString(name));
             };
-            bool allowed=false,blocked=false;
-            for(const auto* name:{"DataMenu","InventoryMenu","ContainerMenu","BarterMenu","FavoritesMenu","GalaxyStarMapMenu","MapMenu","MissionMenu","SkillsMenu","ResearchMenu","ArmorCraftingMenu","WeaponsCraftingMenu","FoodCraftingMenu","DrugsCraftingMenu","IndustrialCraftingMenu","StatusMenu","PowersMenu","ShipCrewMenu","ShipCrewAssignMenu","BookMenu","DataSlateMenu","TransferMenu"})allowed|=open(name);
-            for(const auto* name:{"MainMenu","LoadingMenu","FaderMenu","Console","ConsoleNativeUIMenu","OSFSettingsMenu","OSFUI_FocusMenu","PauseMenu","MessageBoxMenu","DialogueMenu","ShipDialogueMenu","TextInputMenu","TextEntryMenu","ChargenMenu","ControlsMenu","CreationsMenu","TerminalMenu"})blocked|=open(name);
-            eligible.store(allowed&&!blocked,std::memory_order_release);
+            eligible.store(ScreenAllowsOpen(open),std::memory_order_release);
             return RE::BSEventNotifyControl::kContinue;
         }
     };
@@ -52,6 +48,9 @@ namespace CCC::MenuHotkey {
         client=&uiClient;
         ui->RegisterSink<RE::MenuOpenCloseEvent>(&events);
         installed=true;
+        // Starfield's hotkey callback can miss a press: CCC takes the keyboard
+        // before the key is released, so the game may still think it is held.
+        // This worker reads the physical key, so it sees the next press anyway.
         // Process lifetime, just like the registered SFSE/OSF callbacks. This
         // worker never calls game objects, changes bindings or writes game files.
         std::thread([] { try {
@@ -81,13 +80,13 @@ namespace CCC::MenuHotkey {
                 if(latch.Update(key,down,allowed)){
                     opening=true;requested=now;
                     if(!RequestOpen(*client))opening=false;
-                    else REX::INFO("CCC menu hotkey requested view (keyboard VK {})",key);
+                    else REX::INFO("CCC hotkey: keyboard watcher saw a press (VK {})",key);
                 }
                 // Allow retry if OSF could not present the view; never auto-repeat.
                 if(opening.load() && !visible.load() && now-requested>std::chrono::seconds(3))opening=false;
                 std::this_thread::sleep_for(std::chrono::milliseconds(16));
             }
-        } catch(...) {eligible=false;REX::WARN("CCC menu hotkey stopped after a binding read error; normal hotkey remains available");} }).detach();
-        REX::INFO("CCC keyboard menu hotkey installed; using saved Controls binding");
+        } catch(...) {eligible=false;REX::WARN("CCC keyboard watcher stopped after a binding read error; normal hotkey remains available");} }).detach();
+        REX::INFO("CCC keyboard watcher installed; using saved Controls binding");
     }
 }
