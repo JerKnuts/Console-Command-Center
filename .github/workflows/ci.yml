@@ -27,16 +27,17 @@ jobs:
       - run: npm run check:release
       - run: npm run check
       - run: npm test
-      - run: node scripts/build-ui.mjs
 
   native:
-    name: Native tests and plugin build
+    name: Native tests and full build
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+      - run: npm ci
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: latest
@@ -52,8 +53,8 @@ jobs:
       - name: Configure xmake
         run: xmake f -y -p windows -a x64 -m release
       - run: npm run test:native
-      - name: Build plugin
-        run: npm run build:native
+      - name: Build plugin and UI
+        run: npm run build
       - uses: actions/upload-artifact@v7
         with:
           name: ConsoleCommandCenter-dll
