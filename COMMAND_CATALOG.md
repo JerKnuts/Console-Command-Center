@@ -1,6 +1,6 @@
 # Command Browser catalog
 
-Current source: v1.4.20. The prepared catalog contains 223 cards, including 53 WIP entries, plus 1,468 remaining lazy-loaded engine reference cards. Displayed counts can differ with Advanced Options, saved test outcomes and promoted WIP entries.
+Current source: v1.4.21. The prepared catalog contains 223 cards, including 53 WIP entries, plus 1,468 remaining lazy-loaded engine reference cards. Displayed counts can differ with Advanced Options, saved test outcomes and promoted WIP entries.
 
 | Prepared category | Cards |
 | --- | ---: |

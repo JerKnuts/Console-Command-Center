@@ -53,7 +53,7 @@ namespace
         if (!CCC::MenuHotkey::RequestOpen(g_ui)) REX::WARN("CCC hotkey could not queue its view");
     }
 
-    constexpr const char* kBuildId = "1.4.20";
+    constexpr const char* kBuildId = "1.4.21";
     constexpr std::size_t kMaxCommandLength = 1024;
     constexpr REL::Version kTestedRuntime{ 1, 16, 244, 0 };
     REL::Version g_runtimeVersion{};

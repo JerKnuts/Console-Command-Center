@@ -1,6 +1,6 @@
 {
   "name": "console-command-center",
-  "version": "1.4.20",
+  "version": "1.4.21",
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",

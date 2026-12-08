@@ -1,5 +1,12 @@
 # Release validation
 
+## 1.4.21
+
+- All 404 JavaScript regression tests, 9 native test targets and UI TypeScript/OSF compatibility checks pass.
+- The player confirmed in game that the keyboard shortcut now opens CCC on one press. The test log recorded 9 openings, of which Starfield reported only 2 presses; the keyboard watcher caught all 9.
+- The player confirmed the controller and Choose Quest fixes in game.
+- The confirmed hotkey build still had temporary key logging; the release build removes only that logging. Controller trigger control of 3D previews is not yet confirmed after the view listener change.
+
 ## 1.4.20
 
 - All 364 JavaScript regression tests and UI TypeScript/OSF compatibility checks pass. Settings checks cover imported counts, new settings, zero/false defaults, unsigned ranges, record ownership versus override sources, and editor/color restrictions.

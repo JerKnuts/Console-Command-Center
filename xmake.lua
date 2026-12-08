@@ -1,5 +1,5 @@
 set_project("ConsoleCommandCenter")
-set_version("1.4.20")
+set_version("1.4.21")
 set_arch("x64")
 set_allowedplats("windows")
 set_defaultplat("windows")

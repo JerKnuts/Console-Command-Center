@@ -154,7 +154,7 @@ const STORAGE_RECENT = 'consoleCommandCenter.recent';
 const STORAGE_WELCOME_SEEN = 'consoleCommandCenter.welcomeSeen.v1';
 const MAX_RECENT = 10;
 const ENGINE_COMMAND_LIBRARY_TOTAL = 1468;
-const CONSOLE_COMMAND_CENTER_VERSION = '1.4.20';
+const CONSOLE_COMMAND_CENTER_VERSION = '1.4.21';
 const recordDiagnostic = createDiagnosticLog((name, payload, options) => {
   if (!window.osfui?.request) return Promise.reject(new Error('OSF UI bridge unavailable'));
   return window.osfui.request(name, payload, options);
