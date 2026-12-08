@@ -1,24 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {registerHooks} from 'node:module';
+registerHooks({resolve(s,c,n){return n(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)?s+'.ts':s,c);}});
 import {GAME_SETTINGS,GAME_SETTINGS_DATABASE_VERSION} from '../src/views/console.command-center/main/game-settings-data.ts';
 import {gameSettingGroup,gameSettingMatches,gameSettingInspectCommand,gameSettingWriteCommand,gameSettingResetValue,gameSettingEditorOnly,gameSettingInspectable,gameSettingWritable} from '../src/views/console.command-center/main/game-settings-catalog.ts';
+const {createGameSettingsView}=await import('../src/views/console.command-center/main/game-settings-view.ts');
 import {visibleCommandRecord} from '../src/views/console.command-center/main/ui-preferences.ts';
 
-test('settings controls review writes through execution and inspect through the read-only query route',()=>{
- const source=readFileSync(new URL('../src/views/console.command-center/main/main.ts',import.meta.url),'utf8');
- const fn=source.match(/^function renderGameSettingsPanel\(\): void \{[\s\S]*?^}/m)[0];
- const handlers=new Map(), requests=[], errors=[];let value='25';
+globalThis.CSS={escape:value=>value};
+
+function settingsPage({settings,ready=true}={}){
+ const handlers=new Map(),requests=[],errors=[],copied=[],input={value:'25'};
+ let query='ScanRange';
+ const results={scrollTop:0,querySelectorAll:()=>[],addEventListener:(name,callback)=>handlers.set('results',callback)};
+ const panel={innerHTML:'',querySelector(selector){if(selector==='#game-settings-results')return results;if(selector==='[data-setting-value]')return input;if(selector.startsWith('[data-select-setting'))return null;return {addEventListener:(name,callback)=>handlers.set(selector,callback)};}};
+ const view=createGameSettingsView({panel,resultCount:{},loadSettings:async()=>settings,query:()=>query,isActive:()=>true,isBackendReady:()=>ready,setStatus:message=>errors.push(message),describe:String,render:()=>view.render(),copyText:text=>copied.push(text),requestExecution:request=>requests.push(request)});
+ const click=(selector,dataset)=>handlers.get('results')({target:{closest:wanted=>wanted===selector?{dataset}:null}});
+ return {view,panel,handlers,requests,errors,copied,input,click,search:value=>{query=value;}};
+}
+
+test('settings controls review writes through execution and inspect through the read-only query route',async()=>{
  const setting=GAME_SETTINGS.find(x=>x.name==='fHandScannerScanRange');
- const customPanel={innerHTML:'',querySelector(selector){if(selector==='#game-settings-results')return null;if(selector==='[data-setting-value]')return {value};return {addEventListener:(name,callback)=>handlers.set(selector,callback)};}};
- const context=vm.createContext({customPanel,resultCount:{},gameSettingsError:null,gameSettingsLoaded:true,gameSettings:[setting],query:'ScanRange',selectedGameSetting:setting.name,gameSettingLimits:new Map(),openGameSettingGroups:new Set(),gameSettingMatches,gameSettingGroup,gameSettingInspectCommand,gameSettingResetValue,gameSettingWriteCommand,gameSettingEditorOnly,gameSettingInspectable,gameSettingWritable,nativeBackendReady:true,escapeHtml:String,devFeedbackTestedClass:()=>'',devFeedbackButton:()=>'',requestExecution:request=>requests.push(request),setStatus:error=>errors.push(error),describe:String});
- vm.runInContext(stripTypeScriptTypes(fn),context);context.renderGameSettingsPanel();
+ const page=settingsPage({settings:[setting]});
+ page.view.render();assert.match(page.panel.innerHTML,/Loading Game Settings/);
+ await new Promise(resolve=>setImmediate(resolve));
+ page.click('[data-select-setting]',{selectSetting:setting.name});
+ const {handlers,requests,errors}=page;
  handlers.get('[data-apply-setting]')();assert.equal(requests[0].command,'setgs fHandScannerScanRange 25');assert.equal(requests[0].definition.captureOutput,undefined);assert.equal(requests[0].definition.risk,'caution');
  handlers.get('[data-reset-setting]')();assert.equal(requests[1].command,'setgs fHandScannerScanRange 10');assert.equal(requests[1].definition.captureOutput,undefined);
  handlers.get('[data-inspect-setting]')();assert.equal(requests[2].command,'getgs fHandScannerScanRange');assert.equal(requests[2].definition.captureOutput,true);
- value='1; player.kill';handlers.get('[data-apply-setting]')();assert.equal(requests.length,3);assert.equal(errors.length,1);
+ page.input.value='1; player.kill';handlers.get('[data-apply-setting]')();assert.equal(requests.length,3);assert.equal(errors.length,1);
+ handlers.get('[data-copy-setting-name]')();assert.deepEqual(page.copied,[setting.name]);
+});
+
+test('large groups show 200 settings at a time and searching reports an empty result',async()=>{
+ const setting=GAME_SETTINGS.find(x=>x.name==='fHandScannerScanRange');
+ const many=Array.from({length:450},(_,index)=>({...setting,name:`${setting.name}${index}`}));
+ const page=settingsPage({settings:many});
+ page.view.render();await new Promise(resolve=>setImmediate(resolve));
+ const shown=()=>(page.panel.innerHTML.match(/data-select-setting=/g)??[]).length;
+ assert.equal(shown(),200);
+ page.click('[data-more-settings]',{moreSettings:gameSettingGroup(setting)});assert.equal(shown(),400);
+ page.search('no such setting');page.view.render();assert.match(page.panel.innerHTML,/No matching settings/);
 });
 
 test('advanced settings are gated and numeric changes reject injection and invalid types',()=>{
