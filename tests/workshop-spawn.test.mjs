@@ -1,19 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {registerHooks} from 'node:module';
+registerHooks({resolve(s,c,n){return n(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)?s+'.ts':s,c);}});
+const {idBrowserAction}=await import('../src/views/console.command-center/main/id-actions.ts');
+const {uiPreferences}=await import('../src/views/console.command-center/main/ui-preferences.ts');
 import {applyReviewedFindings,reviewedReferenceNote} from '../src/views/console.command-center/main/reviewed-id-findings.ts';
 
 test('workshop furniture and supported physical objects expose spawning while references stay blocked',()=>{
- const source=readFileSync(new URL('../src/views/console.command-center/main/main.ts',import.meta.url),'utf8');
- const fn=source.match(/^function idBrowserAction\([\s\S]*?^}/m)[0];
- const context=vm.createContext({devFeedbackIdReference:()=>undefined,reviewedReferenceNote,ammoReferenceNote:()=>null,armorReferenceNote:()=>null});vm.runInContext(stripTypeScriptTypes(fn),context);
+ uiPreferences.advanced=false;
  for(const type of ['FURN','STAT','MSTT','CONT']){
   const row={label:'Furniture',value:'0203B6BA',plugin:'SFBGS00D.esm',type,category:'Workshop / Outpost Objects'};
-  assert.equal(context.idBrowserAction(row),'spawn');assert.equal(context.idBrowserAction({...row,available:false}),null);assert.equal(context.idBrowserAction({...row,referenceOnly:true}),null);
+  assert.equal(idBrowserAction(row),'spawn');assert.equal(idBrowserAction({...row,available:false}),null);assert.equal(idBrowserAction({...row,referenceOnly:true}),null);
  }
- assert.equal(context.idBrowserAction({value:'00000001',type:'COBJ',category:'Workshop / Outpost Objects'}),null);
+ assert.equal(idBrowserAction({value:'00000001',type:'COBJ',category:'Workshop / Outpost Objects'}),null);
 });
 
 test('latest weapon feedback corrections are scoped by owning plugin and local ID',()=>{
@@ -37,11 +36,9 @@ test('authored invisible furniture markers stay reference only without hiding re
 
 
 test('reference cells allow exploration only in Advanced Options without enabling other reference actions',()=>{
- const source=readFileSync(new URL('../src/views/console.command-center/main/main.ts',import.meta.url),'utf8');
- const fn=source.match(/^function idBrowserAction\([\s\S]*?^}/m)[0];
- const uiPreferences={advanced:false};const context=vm.createContext({devFeedbackIdReference:()=>undefined,uiPreferences,reviewedReferenceNote,ammoReferenceNote:()=>null,armorReferenceNote:()=>null});vm.runInContext(stripTypeScriptTypes(fn),context);
+ uiPreferences.advanced=false;
  const cell={label:'Markers',type:'CELL',category:'Cells',value:'00012998',plugin:'Starfield.esm',localFormId:'012998',editorId:'aaaMarkers'};
- assert.equal(context.idBrowserAction(cell),null);uiPreferences.advanced=true;assert.equal(context.idBrowserAction(cell),'teleport');
- assert.equal(context.idBrowserAction({...cell,available:false}),null);assert.equal(context.idBrowserAction({...cell,editorId:undefined}),null);
- assert.equal(context.idBrowserAction({...cell,type:'LCTN'}),null);assert.equal(context.idBrowserAction({...cell,type:'FURN',referenceOnly:true}),null);
+ assert.equal(idBrowserAction(cell),null);uiPreferences.advanced=true;assert.equal(idBrowserAction(cell),'teleport');
+ assert.equal(idBrowserAction({...cell,available:false}),null);assert.equal(idBrowserAction({...cell,editorId:undefined}),null);
+ assert.equal(idBrowserAction({...cell,type:'LCTN'}),null);assert.equal(idBrowserAction({...cell,type:'FURN',referenceOnly:true}),null);
 });

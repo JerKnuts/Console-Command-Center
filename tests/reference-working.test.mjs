@@ -9,6 +9,7 @@ import {orderIdEntries} from '../src/views/console.command-center/main/id-record
 import {applyReviewedFindings,reviewedReferenceNote} from '../src/views/console.command-center/main/reviewed-id-findings.ts';
 import {armorReferenceNote} from '../src/views/console.command-center/main/armor-test-findings.ts';
 import {ammoReferenceNote} from '../src/views/console.command-center/main/ammo-test-findings.ts';
+import {idBrowserAction} from '../src/views/console.command-center/main/id-actions.ts';
 
 test('Working clears a shipped reference restriction across actions, visibility, sorting, export and restart',async()=>{
  const storage=new Map();let toggle,click,exportClick;let text='';
@@ -22,7 +23,8 @@ test('Working clears a shipped reference restriction across actions, visibility,
  const result=status=>click({target:{closest:()=>({dataset:{devRecord:JSON.stringify(record),devAction:status}})}});
  const source=readFileSync(new URL('../src/views/console.command-center/main/main.ts',import.meta.url),'utf8');
  const context=vm.createContext({isShowingLoggedItem:()=>false,devFeedbackIdReference,reviewedReferenceNote,armorReferenceNote,ammoReferenceNote,uiPreferences:{advanced:false},visibleIdRecord,orderIdEntries,activeIdBrowserCategory:()=>({builtInCategories:['*']}),modCatalogs:[],idBrowserCategory:'all',activeCatalogPicker:null,idCatalog:[entry],activeView:'id-browser',idBrowserRecordTypeFilter:'',query:'',idBrowserTextMatches:()=>true});
- vm.runInContext(stripTypeScriptTypes(source.match(/^function idBrowserAction\b[\s\S]*?^}/m)[0]+'\n'+source.match(/^function matchingIds\b[\s\S]*?^}/m)[0]),context);
+ context.idBrowserAction=idBrowserAction;
+ vm.runInContext(stripTypeScriptTypes(source.match(/^function matchingIds\b[\s\S]*?^}/m)[0]),context);
  try {
   install();for(let i=0;i<5;i++)toggle();
   assert.equal(visibleIdRecord(entry,false),false);assert.equal(context.idBrowserAction(entry),null);

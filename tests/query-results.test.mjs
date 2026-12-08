@@ -15,6 +15,7 @@ import { armorReferenceNote } from '../src/views/console.command-center/main/arm
 
 // Exercise the actual response handler without a game or browser. DOM layout,
 // engine values, focus trapping, and scrolling still need a browser/game test.
+import { idBrowserAction, idQuickAction } from '../src/views/console.command-center/main/id-actions.ts';
 const source = readFileSync(new URL('../src/views/console.command-center/main/main.ts', import.meta.url), 'utf8');
 const commandSource = readFileSync(new URL('../src/views/console.command-center/main/commands.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const untestedCommandSource = readFileSync(new URL('../src/views/console.command-center/main/untested-commands.ts', import.meta.url), 'utf8');
@@ -32,6 +33,7 @@ const referenceIdSource = readFileSync(new URL('../src/views/console.command-cen
 const questBrowserSource = readFileSync(new URL('../src/views/console.command-center/main/quest-browser.ts', import.meta.url), 'utf8');
 const questExtractorSource = readFileSync(new URL('../scripts/extract-quest-records.mjs', import.meta.url), 'utf8');
 const directQuerySource = readFileSync(new URL('../native/include/DirectQuery.h', import.meta.url), 'utf8');
+const detailSource = readFileSync(new URL('../src/views/console.command-center/main/id-detail.ts', import.meta.url), 'utf8');
 const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'readStringArray']);
 const functions = [...source.matchAll(/^(?:async )?function (\w+)\b[\s\S]*?^}/gm)]
   .filter(match => names.has(match[1])).map(match => match[0]);
@@ -226,7 +228,7 @@ test('selected command batches run through the native save-load lifecycle', () =
 test('ID Browser and Mod Browser records can be saved and reopened from Favorites', () => {
   assert.match(source, /STORAGE_ID_FAVORITES = 'consoleCommandCenter\.idFavorites'/);
   assert.match(source, /function idFavoriteKey\(entry: IdCatalogEntry\)/);
-  assert.match(source, /data-id-favorite-toggle=/);
+  assert.match(detailSource, /data-id-favorite-toggle=/);
   assert.match(source, /data-select-favorite-id=/);
   assert.match(source, /favorite-id-detail/);
   assert.match(source, /savedFrom: entry\.source === 'mod' \? 'mod-browser' : 'id-browser'/);
@@ -631,8 +633,8 @@ test('ID Browser stays flat while Mod Browser groups large catalogs by category'
   assert.doesNotMatch(source, /group\.addEventListener\('toggle'/);
   assert.match(source, /: results\.map\(renderResultRow\)\.join\(''\)/);
   assert.doesNotMatch(source, /ID_BROWSER_PAGE_SIZE|data-id-browser-more/);
-  assert.match(source, /Copy Editor ID/);
-  assert.match(source, /\['CELL', 'LCTN'\]\.includes/);
+  assert.match(detailSource, /Copy Editor ID/);
+  assert.match(detailSource, /\['CELL', 'LCTN'\]\.includes/);
 });
 
 test('ID Browser list interactions preserve scroll', () => {
@@ -650,10 +652,10 @@ test('ID Browser uses a compact title list with a selected information panel', (
 test('ID Browser rows show only names while record details stay in the information panel', () => {
   assert.match(source, /<strong title="\$\{escapeHtml\(entry\.label\)\}">/);
   assert.doesNotMatch(source, /class="id-browser-row-detail"/);
-  assert.match(source, /class="id-browser-metadata"/);
-  assert.match(source, /<dt>Record Type<\/dt><dd>\$\{escapeHtml\(entry\.type\)\}<\/dd>/);
-  assert.match(source, /<dt>Category<\/dt><dd>\$\{escapeHtml\(displayedCategory\)\}<\/dd>/);
-  assert.match(source, /entry\.available === false \? '<span>Not loaded<\/span>'/);
+  assert.match(detailSource, /class="id-browser-metadata"/);
+  assert.match(detailSource, /<dt>Record Type<\/dt><dd>\$\{escapeHtml\(entry\.type\)\}<\/dd>/);
+  assert.match(detailSource, /<dt>Category<\/dt><dd>\$\{escapeHtml\(displayedCategory\)\}<\/dd>/);
+  assert.match(detailSource, /entry\.available === false \? '<span>Not loaded<\/span>'/);
   assert.match(styleSource, /\.id-browser-row strong\s*\{[\s\S]*?text-overflow:\s*ellipsis;/);
 });
 
@@ -678,16 +680,10 @@ test('command lists stay compact while the selected right panel shows raw syntax
 });
 
 test('ID Browser quick actions build item, weather, and cell commands', () => {
-  assert.match(source, /class="id-browser-add-row"/);
+  assert.match(detailSource, /class="id-browser-add-row"/);
   assert.match(styleSource, /\.id-browser-add-row\s*\{[\s\S]*?grid-template-columns:/);
-  const quickActionFunctions = [...source.matchAll(/^(?:async )?function (\w+)\b[\s\S]*?^}/gm)]
-    .filter((match) => ['idBrowserAction', 'requestIdBrowserQuickAction'].includes(match[1]))
-    .map((match) => match[0]);
-  assert.equal(quickActionFunctions.length, 2);
   let requested;
-  const sandbox = { activityItemFromRecord:()=>undefined, devFeedbackIdReference:()=>undefined, reviewedReferenceNote, ammoReferenceNote, armorReferenceNote, requestExecution(execution) { requested = execution; } };
-  vm.createContext(sandbox);
-  vm.runInContext(stripTypeScriptTypes(quickActionFunctions.join('\n')), sandbox);
+  const run = (entry, quantity) => { requested = idQuickAction(entry, quantity); };
   const medPack = { label: 'Med Pack', value: '0000ABF9', type: 'ALCH', category: 'Aid', action: 'additem' };
   const book = { label: 'DarkStar Changelog', value: '5800874B', type: 'BOOK', category: 'Books & Notes' };
   const ship = { label: 'Abyss Trekker', value: '000F31DB', type: 'GBFM', category: 'Ships & Base Forms', action: 'spawn' };
@@ -695,26 +691,26 @@ test('ID Browser quick actions build item, weather, and cell commands', () => {
   const weather = { label: 'Clear', value: '0002B07E', type: 'WTHR', category: 'Weather' };
   const cell = { label: 'The Rock', value: '00016758', type: 'CELL', category: 'Cells', keywords: ['CityAkilaTheRock01'] };
   const location = { label: 'Akila City', value: '00001226', type: 'LCTN', category: 'Locations', keywords: ['CityAkilaLocation'] };
-  assert.equal(sandbox.idBrowserAction(ship), 'spawn');
-  assert.equal(sandbox.idBrowserAction({ type: 'AMMO', value: '00231B1B', action: 'additem' }), null);
-  assert.equal(sandbox.idBrowserAction({ type: 'AMMO', value: '002B5599', plugin: 'Starfield.esm', localFormId: '2B5599' }), 'additem');
-  assert.equal(sandbox.idBrowserAction(furniture), 'spawn');
-  sandbox.requestIdBrowserQuickAction(furniture);
+  assert.equal(idBrowserAction(ship), 'spawn');
+  assert.equal(idBrowserAction({ type: 'AMMO', value: '00231B1B', action: 'additem' }), null);
+  assert.equal(idBrowserAction({ type: 'AMMO', value: '002B5599', plugin: 'Starfield.esm', localFormId: '2B5599' }), 'additem');
+  assert.equal(idBrowserAction(furniture), 'spawn');
+  run(furniture);
   assert.equal(requested.command, 'player.placeatme 58002B48 1');
-  sandbox.requestIdBrowserQuickAction(medPack);
+  run(medPack);
   assert.equal(requested.command, 'player.additem 0000ABF9 1');
-  sandbox.requestIdBrowserQuickAction(medPack, 4);
+  run(medPack, 4);
   assert.equal(requested.command, 'player.additem 0000ABF9 4');
   assert.match(requested.definition.description, /Add 4 Med Pack/);
-  assert.equal(sandbox.idBrowserAction(book), 'additem');
-  sandbox.requestIdBrowserQuickAction(book);
+  assert.equal(idBrowserAction(book), 'additem');
+  run(book);
   assert.equal(requested.command, 'player.additem 5800874B 1');
-  sandbox.requestIdBrowserQuickAction(weather);
+  run(weather);
   assert.equal(requested.command, 'fw 0002B07E');
   assert.equal(requested.definition.category, 'World');
   assert.equal(requested.definition.testStatus, 'verified');
-  assert.equal(sandbox.idBrowserAction(cell), 'teleport');
-  sandbox.requestIdBrowserQuickAction(cell);
+  assert.equal(idBrowserAction(cell), 'teleport');
+  run(cell);
   assert.equal(requested.command, 'coc CityAkilaTheRock01');
   assert.equal(requested.definition.category, 'World');
   assert.equal(requested.definition.testStatus, 'verified');
@@ -722,10 +718,10 @@ test('ID Browser quick actions build item, weather, and cell commands', () => {
   assert.equal(requested.definition.closeBeforeExecute,true);
   assert.equal(requested.definition.verifyInGame,true);
   assert.match(commandSource.match(/id: 'center-on-cell',[\s\S]*?inputs:/)[0],/closeBeforeExecute: true/);
-  assert.equal(sandbox.idBrowserAction(location), null);
-  assert.match(source, /\? 'Change Weather'/);
-  assert.match(source, /\? 'Teleport Here'/);
-  assert.match(source, /id="id-browser-quantity" type="text"/);
+  assert.equal(idBrowserAction(location), null);
+  assert.match(detailSource, /\? 'Change Weather'/);
+  assert.match(detailSource, /\? 'Teleport Here'/);
+  assert.match(detailSource, /id="id-browser-quantity" type="text"/);
   assert.match(source, /Number\.isInteger\(quantity\) && quantity >= 1 && quantity <= 999999/);
 });
 
