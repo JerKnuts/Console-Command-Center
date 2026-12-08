@@ -157,8 +157,10 @@ test('picking a quest for a command field adds the banner and the Use button', a
   await view.ensureLoaded();
   state.choosing = true;
   view.showAllQuests();
+  view.keepSelectionVisible(); // every page render runs this first
   assert.equal(view.categoryTitle(), 'All Quests');
   view.render();
+  for (const name of ['MQ000101', 'SQ000202', 'IN000303', 'DL000404']) assert.ok(list.innerHTML.includes(`Quest ${name}`), name);
   assert.match(list.innerHTML, /CHOOSE A QUEST/);
   const key = /data-select-quest="([^"]+)"/.exec(list.innerHTML)[1];
   view.selectQuest(key);

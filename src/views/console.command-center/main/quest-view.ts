@@ -108,7 +108,7 @@ export function createQuestView(host: QuestViewHost) {
       questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER[0];
       selectedQuestKey = null;
     }
-    if (host.isActive() && questBrowserLoaded && !host.query() && !questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === questBrowserCategory && visibleQuestRecord(entry, uiPreferences.advanced))) {
+    if (host.isActive() && questBrowserLoaded && questBrowserCategory !== 'all' && !host.query() && !questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === questBrowserCategory && visibleQuestRecord(entry, uiPreferences.advanced))) {
       questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER.find((category) => questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === category && visibleQuestRecord(entry, uiPreferences.advanced))) ?? QUEST_BROWSER_CATEGORY_ORDER[0];
       selectedQuestKey = null;
     }

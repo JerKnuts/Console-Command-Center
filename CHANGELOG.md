@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Choose Quest:** Show every quest when picking one for a command, instead of only the first category.
+
 ## 1.4.20
 
 - Replace the older Settings reference with 6,759 audited GMSTs: add 153 settings and exclude 2,099 quarantined non-GMST entries.
