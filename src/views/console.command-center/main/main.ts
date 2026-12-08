@@ -13,8 +13,10 @@ import { exportReportText } from './report-export';
 import type { CurrentArea } from './area-identification';
 import { modCategoryCounts, modCategoryMatches } from './mod-browser-layout';
 import { applyCommandFeedback, wipCommandOutcome } from './command-feedback';
-import { updateCommandHighlight, syncCommandHighlight } from './command-syntax';
-import { SAMPLE_BATCHES, prepareSampleCommands } from './sample-batches';
+import { parseBatchCommands } from './command-syntax';
+import { createBatchCommander, type SavedCustomCommand } from './batch-commander';
+import type { JsonValue } from '../../../osfui';
+import { SAMPLE_BATCHES } from './sample-batches';
 import { createLoadingRing, loadingRingHtml } from './loading-ring';
 import { canPreviewModel, installModelPreview } from './model-preview';
 import { uiPreferences, installUiSettings, setPreviewResolution, setPreviewBackground, visibleIdCategory, visibleIdRecord, visibleQuestRecord, visibleCommandRecord } from './ui-preferences';
@@ -111,56 +113,6 @@ type ActivityEntry = {
   item?: ActivityItem;
 };
 
-type SavedCustomCommand = {
-  id: string;
-  name: string;
-  commands: string;
-  updatedAt: number;
-  favorite?: boolean;
-  valid?: boolean;
-  error?: string;
-};
-
-type CommandBatchListReply = {
-  ok: boolean;
-  directory: string;
-  entries: Array<{
-    id: string;
-    name: string;
-    file: string;
-    commands: string;
-    commandCount: number;
-    valid: boolean;
-    error?: string;
-  }>;
-  warnings: string[];
-  migrated: number;
-  migrationComplete: boolean;
-};
-
-type CommandBatchMutationReply = {
-  ok: boolean;
-  removed?: boolean | number;
-};
-
-type CommandBatchAutoRunReply = {
-  ok: boolean;
-  enabled: boolean;
-  batches: string[];
-  delaySeconds: number;
-};
-
-type CommandBatchAutoRunReportsReply = {
-  ok: boolean;
-  reports: Array<{
-    id: number;
-    success: boolean;
-    batchCount: number;
-    commandCount: number;
-    message: string;
-  }>;
-};
-
 type FavoriteIdEntry = IdCatalogEntry & {
   favoriteKey: string;
   savedFrom: 'id-browser' | 'mod-browser';
@@ -224,14 +176,9 @@ const STORAGE_FAVORITES = 'consoleCommandCenter.favorites';
 const STORAGE_ID_FAVORITES = 'consoleCommandCenter.idFavorites';
 const STORAGE_RECENT = 'consoleCommandCenter.recent';
 const STORAGE_ACTIVITY = 'consoleCommandCenter.activity';
-const STORAGE_CUSTOM_COMMANDS = 'consoleCommandCenter.customCommands';
-const STORAGE_CUSTOM_COMMAND_FAVORITES = 'consoleCommandCenter.customCommandFavorites';
 const STORAGE_WELCOME_SEEN = 'consoleCommandCenter.welcomeSeen.v1';
 const MAX_RECENT = 10;
 const MAX_ACTIVITY = 100;
-const MAX_CUSTOM_COMMAND_LENGTH = 1024;
-const MAX_SAVED_CUSTOM_COMMANDS = 100;
-const MAX_CUSTOM_COMMAND_NAME_LENGTH = 50;
 const ENGINE_COMMAND_LIBRARY_TOTAL = 1468;
 const CONSOLE_COMMAND_CENTER_VERSION = '1.4.20';
 const recordDiagnostic = createDiagnosticLog((name, payload, options) => {
@@ -346,21 +293,6 @@ let recent = readStringArray(STORAGE_RECENT);
 let activityLog = readActivityLog();
 let activityItemContext: { logId: string; entry: IdCatalogEntry; scrollTop: number } | null = null;
 let activityItemOpenToken = 0;
-let savedCustomCommands = readSavedCustomCommands();
-let savedCustomCommandFavorites = new Set(readStringArray(STORAGE_CUSTOM_COMMAND_FAVORITES).map((name) => name.toLowerCase()));
-for (const entry of savedCustomCommands) if (entry.favorite) savedCustomCommandFavorites.add(entry.name.toLowerCase());
-let commandBatchDirectory = 'Documents\\My Games\\Starfield\\Console Command Center\\Command Batches';
-let commandBatchesLoading = false;
-let commandBatchesLoaded = false;
-let commandBatchAutoRunEnabled = false;
-let commandBatchAutoRunNames = new Set<string>();
-let commandBatchAutoRunDelaySeconds = 3;
-let customSampleRequest = 0;
-let includedBatchDirectory = 'Documents\\My Games\\Starfield\\Console Command Center\\Included Batches';
-let includedBatchSetup: Promise<void> | null = null;
-let includedBatchEntries: Array<{name:string;file:string;commandCount:number}> = [];
-let customCommandDraftName = '';
-let customCommandDraft = '';
 let pendingExecution: PendingExecution | null = null;
 let activeIdPicker: ActiveIdPicker | null = null;
 let activeCatalogPicker: ActiveCatalogPicker | null = null;
@@ -647,6 +579,23 @@ const resultCount = requiredElement('#result-count', HTMLElement);
 const resultCountSeparator = requiredElement('#result-count-separator', HTMLElement);
 const commandList = requiredElement('#command-list', HTMLElement);
 const customPanel = requiredElement('#custom-panel', HTMLElement);
+const batchCommander = createBatchCommander({
+  panel: customPanel,
+  storage: localStorage,
+  samples: SAMPLE_BATCHES,
+  isBackendReady: () => nativeBackendReady,
+  isConnected: () => nativeBackendReady && Boolean(window.osfui?.request),
+  isActive: () => activeView === 'custom',
+  request: <T extends JsonValue>(route: string, payload?: JsonValue) => payload === undefined ? window.osfui!.request<T>(route) : window.osfui!.request<T>(route, payload),
+  readPluginLoadOrder: () => readOfficialPluginLoadOrder(),
+  readStringArray,
+  writeStringArray,
+  setStatus,
+  describe,
+  showConfirmation,
+  addActivitySummary,
+  renderNavigation,
+});
 const status = requiredElement('#status', HTMLElement);
 const footerOsfVersion = requiredElement('#footer-osf-version', HTMLElement);
 const footerStarfieldVersion = requiredElement('#footer-starfield-version', HTMLElement);
@@ -745,131 +694,6 @@ function toggleIdFavorite(entry: IdCatalogEntry): void {
   setStatus(`${existing ? 'Removed' : 'Added'} ${entry.label} ${existing ? 'from' : 'to'} Favorites.`, 'success');
 }
 
-function readSavedCustomCommands(): SavedCustomCommand[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_CUSTOM_COMMANDS) ?? '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is SavedCustomCommand => {
-      if (!entry || typeof entry !== 'object') return false;
-      const value = entry as Partial<SavedCustomCommand>;
-      return typeof value.id === 'string'
-        && typeof value.name === 'string'
-        && typeof value.commands === 'string'
-        && typeof value.updatedAt === 'number'
-        && (value.favorite === undefined || typeof value.favorite === 'boolean');
-    }).slice(0, MAX_SAVED_CUSTOM_COMMANDS);
-  } catch {
-    return [];
-  }
-}
-
-function writeSavedCustomCommandFavorites(): void {
-  writeStringArray(STORAGE_CUSTOM_COMMAND_FAVORITES, [...savedCustomCommandFavorites]);
-}
-
-function applyCommandBatchReply(reply: CommandBatchListReply): void {
-  commandBatchDirectory = reply.directory || commandBatchDirectory;
-  savedCustomCommands = reply.entries.map((entry) => ({
-    id: entry.id || entry.name.toLowerCase(),
-    name: entry.name,
-    commands: entry.commands,
-    updatedAt: 0,
-    favorite: savedCustomCommandFavorites.has(entry.name.toLowerCase()),
-    valid: entry.valid,
-    error: entry.error,
-  }));
-  commandBatchesLoaded = true;
-  if (reply.migrationComplete) {
-    writeSavedCustomCommandFavorites();
-    try { localStorage.removeItem(STORAGE_CUSTOM_COMMANDS); } catch { /* Retry migration next session if storage is unavailable. */ }
-  }
-}
-
-function applyCommandBatchAutoRunReply(reply: CommandBatchAutoRunReply): void {
-  commandBatchAutoRunEnabled = reply.enabled === true;
-  commandBatchAutoRunNames = new Set((reply.batches ?? []).map((name) => name.toLowerCase()));
-  commandBatchAutoRunDelaySeconds = Number.isFinite(reply.delaySeconds) ? reply.delaySeconds : 3;
-}
-
-async function refreshCommandBatchAutoRun(): Promise<void> {
-  if (!window.osfui?.request || !nativeBackendReady) return;
-  const reply = await window.osfui.request<CommandBatchAutoRunReply>('console.command-center.commandBatchAutoRunGet');
-  if (!reply?.ok || !Array.isArray(reply.batches)) throw new Error('Native backend returned invalid Auto Run settings.');
-  applyCommandBatchAutoRunReply(reply);
-}
-
-async function importCommandBatchAutoRunReports(): Promise<void> {
-  if (!window.osfui?.request || !nativeBackendReady) return;
-  try {
-    const reply = await window.osfui.request<CommandBatchAutoRunReportsReply>('console.command-center.commandBatchAutoRunReports');
-    if (!reply?.ok || !Array.isArray(reply.reports)) return;
-    for (const report of reply.reports) {
-      addActivitySummary(
-        'Automatic Batch Run',
-        'Batch Commander',
-        'Run after loading save',
-        report.success ? 'success' : 'error',
-        report.message,
-      );
-    }
-    if (reply.reports.length) {
-      renderNavigation();
-      setStatus(reply.reports.at(-1)?.message ?? 'Automatic batch run finished.', reply.reports.at(-1)?.success ? 'success' : 'error');
-    }
-  } catch {
-    // Auto Run reports are supplementary; never block the rest of CCC startup.
-  }
-}
-
-async function ensureIncludedBatchFiles(refresh = false): Promise<void> {
-  if (refresh) includedBatchSetup = null;
-  if (!includedBatchSetup) {
-    includedBatchSetup = (async () => {
-      if (!window.osfui?.request || !nativeBackendReady) throw new Error('Connect the native backend to read Included Batches.');
-      const plugins = (await readOfficialPluginLoadOrder())?.plugins;
-      const defaults = SAMPLE_BATCHES.flatMap(sample => {
-        try { return [{name:sample.name, previousName:sample.previousName??'', commands:prepareSampleCommands(sample, plugins) + (sample.plugin ? '\n# CCC plugin: ' + sample.plugin + '\n' : '')}]; }
-        catch { return []; }
-      });
-      const reply = await window.osfui.request<{ok:boolean;directory:string;entries:Array<{name:string;file:string;commandCount:number}>}>('console.command-center.includedBatch', {samples:defaults});
-      if (!reply?.ok || !reply.directory) throw new Error('Could not prepare Included Batches. Update the native DLL and restart Starfield.');
-      includedBatchDirectory = reply.directory;
-      includedBatchEntries = reply.entries ?? [];
-      renderNavigation();
-    })().catch(error => { includedBatchSetup = null; throw error; });
-  }
-  await includedBatchSetup;
-}
-
-async function refreshCommandBatches(migrateLegacy = false): Promise<void> {
-  if (commandBatchesLoading) return;
-  if (!window.osfui?.request || !nativeBackendReady) {
-    setStatus('ConsoleCommandCenter.dll is not connected, so batch files cannot be read.', 'error');
-    return;
-  }
-  commandBatchesLoading = true;
-  if (activeView === 'custom') renderCustomPanel();
-  setStatus(migrateLegacy ? 'Loading command-batch files and migrating existing saves...' : 'Refreshing command-batch files...', 'working');
-  try {
-    const legacyBatches = migrateLegacy ? readSavedCustomCommands().map(({ name, commands }) => ({ name, commands })) : [];
-    const reply = await window.osfui.request<CommandBatchListReply>('console.command-center.commandBatchList', { legacyBatches });
-    if (!reply?.ok || !Array.isArray(reply.entries)) throw new Error('Native backend returned an invalid batch-file list.');
-    applyCommandBatchReply(reply);
-    await refreshCommandBatchAutoRun();
-    await ensureIncludedBatchFiles(true);
-    const warning = reply.warnings?.[0];
-    const migrated = reply.migrated ? ` Migrated ${reply.migrated} existing ${reply.migrated === 1 ? 'batch' : 'batches'}.` : '';
-    setStatus(warning ? `Loaded ${reply.entries.length} batch files. ${warning}` : `Loaded ${reply.entries.length} batch files.${migrated}`, warning ? 'error' : 'success');
-  } catch (error) {
-    setStatus(`Could not refresh command-batch files: ${describe(error)}`, 'error');
-  } finally {
-    commandBatchesLoading = false;
-    if (activeView === 'custom') renderCustomPanel();
-    renderNavigation();
-  }
-}
-
-
 function readActivityLog(): ActivityEntry[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_ACTIVITY) ?? '[]');
@@ -945,7 +769,7 @@ function renderNavigation(): void {
 
   const special = [
     { id: 'recent', label: 'Recent', count: recent.filter((id) => currentCommands().some((command) => command.id === id)).length },
-    { id: 'favorites', label: 'Favorites', count: favorites.filter((id) => currentCommands().some((command) => command.id === id)).length + savedCustomCommands.filter((entry) => entry.favorite).length + idFavorites.length },
+    { id: 'favorites', label: 'Favorites', count: favorites.filter((id) => currentCommands().some((command) => command.id === id)).length + batchCommander.favorites().length + idFavorites.length },
   ];
 
   let categoryLabel = 'COMMAND CATEGORIES';
@@ -1004,7 +828,7 @@ function renderNavigation(): void {
     }).join('');
   } else if (activeView === 'custom') {
     categoryLabel = 'INCLUDED';
-    categoryContent = includedBatchEntries.map((entry) => `<button class="nav-button" type="button" data-included-batch="${escapeHtml(entry.name)}" title="${escapeHtml(entry.file)}"><span>${escapeHtml(entry.file)}</span><span class="nav-count">${entry.commandCount}</span></button>`).join('');
+    categoryContent = batchCommander.includedEntries().map((entry) => `<button class="nav-button" type="button" data-included-batch="${escapeHtml(entry.name)}" title="${escapeHtml(entry.file)}"><span>${escapeHtml(entry.file)}</span><span class="nav-count">${entry.commandCount}</span></button>`).join('');
   } else if (activeView === 'commands' || activeView === 'recent' || activeView === 'favorites') {
     categoryContent = CATEGORY_ORDER.filter((category) => visibleCommandRecord({ category }, uiPreferences.advanced)).map((category) => sidebarCategoryButton(
       'command',
@@ -1492,8 +1316,8 @@ function renderCompactCommandLayout(commands: CommandDefinition[]): string {
 }
 
 function renderSavedCommandFavorites(): string {
-  return savedCustomCommands.filter((entry) => entry.favorite).map((entry) => {
-    const commandCount = parseCustomCommands(entry.commands).length;
+  return batchCommander.favorites().map((entry) => {
+    const commandCount = parseBatchCommands(entry.commands).length;
     return `<article class="favorite-saved-command">
       <div class="favorite-saved-command-copy">
         <strong>${escapeHtml(entry.name)}</strong>
@@ -1661,7 +1485,7 @@ function render(): void {
     commandList.hidden = true;
     customPanel.hidden = false;
     resultCount.textContent = 'Direct console execution';
-    renderCustomPanel();
+    batchCommander.render();
     return;
   }
 
@@ -1674,7 +1498,7 @@ function render(): void {
   customPanel.hidden = true;
   commandList.hidden = false;
   const commands = activeCommands();
-  const savedFavoriteCount = activeView === 'favorites' ? savedCustomCommands.filter((entry) => entry.favorite).length : 0;
+  const savedFavoriteCount = activeView === 'favorites' ? batchCommander.favorites().length : 0;
   const idFavoriteCount = activeView === 'favorites' ? idFavorites.length : 0;
   if (activeView === 'favorites' && idFavorites.some((entry) => entry.favoriteKey === selectedFavoriteIdKey)) {
     selectedCommandId = null;
@@ -2362,34 +2186,6 @@ async function executeConsole(execution: PendingExecution): Promise<void> {
   }
 }
 
-function parseCustomCommands(value: string): string[] {
-  return value.split(/\r?\n/).map((line) => {
-    let quoted = false, escaped = false;
-    for (let i = 0; i < line.length; ++i) {
-      const ch = line[i];
-      if (escaped) { escaped = false; continue; }
-      if (quoted && ch === '\\') { escaped = true; continue; }
-      if (ch === '"') { quoted = !quoted; continue; }
-      if (!quoted && (ch === '#' || ch === ';')) return line.slice(0, i).trim();
-    }
-    return line.trim();
-  }).filter(Boolean);
-}
-
-function syncCustomCommandLineNumbers(input: HTMLTextAreaElement, gutter: HTMLElement): void {
-  const numbers = gutter.firstElementChild;
-  if (numbers instanceof HTMLElement) numbers.style.transform = `translateY(-${input.scrollTop}px)`;
-  syncCommandHighlight(input);
-}
-
-function updateCustomCommandLineNumbers(input: HTMLTextAreaElement, gutter: HTMLElement): void {
-  const lineCount = Math.max(1, input.value.split(/\r?\n/).length);
-  gutter.innerHTML = `<span class="custom-command-line-number-content">${Array.from({ length: lineCount }, (_, index) => `<span class="custom-command-line-number">${index + 1}</span>`).join('')}</span>`;
-  input.closest<HTMLElement>('.custom-command-editor')?.style.setProperty('--custom-gutter-width', `calc(${Math.max(2, String(lineCount).length)}ch + 16px)`);
-  updateCommandHighlight(input);
-  syncCustomCommandLineNumbers(input, gutter);
-}
-
 function appendCommandToBatch(command: CommandDefinition): void {
   if (command.inspection) {
     setStatus('Run this script inspection with its Inspect button.', 'normal');
@@ -2407,13 +2203,12 @@ function appendCommandToBatch(command: CommandDefinition): void {
     setStatus('Complete the command fields before adding it to the batch.', 'error');
     return;
   }
-  const currentCommands = parseCustomCommands(customCommandDraft);
-  customCommandDraft += customCommandDraft && !customCommandDraft.endsWith('\n') ? `\n${builtCommand}` : builtCommand;
-  setStatus(`Added ${actionDefinition.title} to the batch in Batch Commander (${currentCommands.length + 1} commands).`, 'success');
+  const commandCount = batchCommander.appendToDraft(builtCommand);
+  setStatus(`Added ${actionDefinition.title} to the batch in Batch Commander (${commandCount} commands).`, 'success');
 }
 
 async function executeCustomBatch(execution: PendingExecution): Promise<void> {
-  const commands = execution.commands ?? parseCustomCommands(execution.command);
+  const commands = execution.commands ?? parseBatchCommands(execution.command);
   if (commands.length === 0) {
     setStatus('Enter at least one console command.', 'error');
     return;
@@ -3111,316 +2906,13 @@ async function requestIdBrowserQuickAction(entry: IdCatalogEntry, quantity = 1):
   requestExecution({ command, definition, rememberRecent: false, item: activityItemFromRecord(entry) });
 }
 
-let customHighlightCleanup: (() => void) | undefined;
-function renderCustomPanel(): void {
-  customHighlightCleanup?.();
-  customHighlightCleanup = undefined;
-  const savedEntries = savedCustomCommands.map((entry) => {
-    const commands = parseCustomCommands(entry.commands);
-    const invalid = entry.valid === false;
-    const runsOnLoad = commandBatchAutoRunNames.has(entry.name.toLowerCase());
-    return `
-      <article class="custom-saved-entry${invalid ? ' is-invalid' : ''}">
-        <div class="custom-saved-entry-copy">
-          <strong>${escapeHtml(entry.name)}</strong>
-          <span>${invalid ? escapeHtml(entry.error ?? 'This file cannot be used.') : `${commands.length} command${commands.length === 1 ? '' : 's'}`}</span>
-        </div>
-        <div class="custom-saved-entry-actions">
-          <button class="osf-btn osf-btn--sm custom-auto-run-button${runsOnLoad ? ' is-active' : ''}" type="button" data-custom-auto-run="${escapeHtml(entry.id)}" aria-pressed="${runsOnLoad}" title="${runsOnLoad ? 'Remove from' : 'Add to'} automatic save-load batches"${invalid ? ' disabled' : ''}>On Load</button>
-          <button class="favorite-button${entry.favorite ? ' is-favorite' : ''}" type="button" data-custom-favorite="${escapeHtml(entry.id)}" aria-label="${entry.favorite ? 'Remove' : 'Add'} ${escapeHtml(entry.name)} ${entry.favorite ? 'from' : 'to'} favorites" title="${entry.favorite ? 'Remove from' : 'Add to'} favorites">${entry.favorite ? '★' : '☆'}</button>
-          <button class="osf-btn osf-btn--sm" type="button" data-custom-load="${escapeHtml(entry.id)}"${invalid ? ' disabled' : ''}>Load</button>
-          <button class="osf-btn osf-btn--sm osf-btn--ghost" type="button" data-custom-delete="${escapeHtml(entry.id)}">Delete</button>
-        </div>
-      </article>`;
-  }).join('');
-
-  customPanel.innerHTML = `
-    <section class="custom-card osf-card">
-      <div class="custom-workspace">
-        <div class="custom-editor-pane">
-          <form id="custom-form" class="custom-form">
-            <div class="custom-command-field">
-              <div class="custom-command-editor">
-                <pre class="custom-command-line-numbers" aria-hidden="true"></pre>
-                <pre class="custom-command-highlight" aria-hidden="true"><code class="custom-command-highlight-content"></code></pre>
-                <textarea class="osf-input custom-command-input" id="custom-command" aria-label="Commands" rows="8" wrap="soft" autocomplete="off" spellcheck="false" placeholder="# Comments begin with # or ; and will not run&#10;# Blank lines can separate sections&#10;&#10;# Player setup&#10;tgm&#10;player.modav carryweight 100&#10;&#10;# Add 4 of an item&#10;player.additem 0000ABF9 4">${escapeHtml(customCommandDraft)}</textarea>
-              </div>
-            </div>
-            <div class="custom-form-actions">
-              <div class="custom-format-tips" aria-label="Command formatting tips">
-                <strong>FORMAT TIPS</strong>
-                <span>One command per line</span>
-                <span><code>#</code> or <code>;</code> starts a comment</span>
-                <span>Blank lines add spacing; inline comments work too</span>
-                <span>No bullets, typed line numbers, or <code>&gt;</code> prompts</span>
-              </div>
-              <div class="custom-form-action-buttons">
-                <button class="osf-btn osf-btn--ghost" type="button" data-custom-clear${customCommandDraft ? '' : ' disabled'}>Clear</button>
-                <button class="osf-btn osf-btn--osf-accent" type="submit" ${nativeBackendReady ? '' : 'disabled'}>Review Commands</button>
-              </div>
-            </div>
-          </form>
-          <div class="custom-note"><strong>NOTE</strong><span>Commands run in order, and the batch stops if a command reports an error. Save before experimenting with commands you do not recognize.</span></div>
-        </div>
-        <aside class="custom-saved-panel" aria-label="Saved command batches">
-          <div class="custom-saved-heading">
-            <h4>Batch Files</h4>
-            <div class="custom-saved-heading-actions">
-              <span>${savedCustomCommands.length} / ${MAX_SAVED_CUSTOM_COMMANDS}</span>
-              <button class="osf-btn osf-btn--sm custom-auto-run-master${commandBatchAutoRunEnabled ? ' is-active' : ''}" type="button" data-custom-auto-run-master aria-pressed="${commandBatchAutoRunEnabled}" title="Selected batches run ${commandBatchAutoRunDelaySeconds} seconds after loading an existing save">Auto-Run ${commandBatchAutoRunEnabled ? 'On' : 'Off'}</button>
-              <button class="osf-btn osf-btn--sm" type="button" data-custom-refresh${commandBatchesLoading ? ' disabled' : ''}>${commandBatchesLoading ? 'Refreshing...' : 'Refresh'}</button>
-              ${savedCustomCommands.length ? '<button class="osf-btn osf-btn--sm osf-btn--ghost" type="button" data-custom-delete-all>Delete All</button>' : ''}
-            </div>
-          </div>
-          <div class="custom-batch-directory"><span class="osf-eyebrow">INCLUDED FILES</span><code title="${escapeHtml(includedBatchDirectory)}">${escapeHtml(includedBatchDirectory)}</code></div>
-          <div class="custom-batch-directory"><span class="osf-eyebrow">USER FOLDER</span><code title="${escapeHtml(commandBatchDirectory)}">${escapeHtml(commandBatchDirectory)}</code></div>
-          <div class="custom-delete-all-confirm" data-custom-delete-all-confirm hidden>
-            <strong>Delete all saved entries?</strong>
-            <span>Type <b>Delete</b> to confirm. This cannot be undone.</span>
-            <input class="osf-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type Delete" data-custom-delete-all-input>
-            <div><button class="osf-btn osf-btn--sm osf-btn--ghost" type="button" data-custom-delete-all-cancel>Cancel</button><button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-custom-delete-all-commit disabled>Delete All</button></div>
-          </div>
-          <form id="custom-save-form" class="custom-save-form">
-            <label>
-              <span>Entry Name</span>
-              <input class="osf-input" id="custom-command-name" type="text" maxlength="${MAX_CUSTOM_COMMAND_NAME_LENGTH}" autocomplete="off" placeholder="Example: Photo mode setup" value="${escapeHtml(customCommandDraftName)}">
-            </label>
-            <button class="osf-btn osf-btn--sm" type="submit"${commandBatchesLoading ? ' disabled' : ''}>Save .txt File</button>
-          </form>
-          <div class="custom-saved-list">
-            ${savedEntries || `<div class="custom-saved-empty">${commandBatchesLoading?loadingRingHtml():''}<strong>${commandBatchesLoading ? 'Loading batch files...' : 'No batch files found'}</strong><span>${commandBatchesLoading ? 'Reading the user-owned CCC folder.' : 'Create a .txt file here or save the current batch.'}</span></div>`}
-          </div>
-        </aside>
-      </div>
-    </section>
-  `;
-
-  const form = customPanel.querySelector('#custom-form');
-  const input = customPanel.querySelector('#custom-command');
-  const lineNumbers = customPanel.querySelector('.custom-command-line-numbers');
-  const saveForm = customPanel.querySelector('#custom-save-form');
-  const nameInput = customPanel.querySelector('#custom-command-name');
-  if (form instanceof HTMLFormElement && input instanceof HTMLTextAreaElement && lineNumbers instanceof HTMLElement) {
-    updateCustomCommandLineNumbers(input, lineNumbers);
-    const highlightResize = new ResizeObserver(() => syncCustomCommandLineNumbers(input, lineNumbers));
-    highlightResize.observe(input);
-    customHighlightCleanup = () => highlightResize.disconnect();
-    input.addEventListener('input', () => {
-      customCommandDraft = input.value;
-      updateCustomCommandLineNumbers(input, lineNumbers);
-    });
-    input.addEventListener('scroll', () => { syncCustomCommandLineNumbers(input, lineNumbers); });
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const commands = parseCustomCommands(input.value);
-      if (commands.length === 0) {
-        setStatus('Enter at least one console command.', 'error');
-        input.focus();
-        return;
-      }
-      const oversizedIndex = commands.findIndex((command) => command.length > MAX_CUSTOM_COMMAND_LENGTH);
-      if (oversizedIndex >= 0) {
-        setStatus(`Command ${oversizedIndex + 1} exceeds the ${MAX_CUSTOM_COMMAND_LENGTH}-character limit.`, 'error');
-        input.focus();
-        return;
-      }
-      showConfirmation(
-        { command: commands.join('\n'), commands },
-        `${commands.length} custom command${commands.length === 1 ? '' : 's'} will run in order. The batch stops if a command reports an error.`,
-        'danger',
-      );
-    });
-  }
-  if (nameInput instanceof HTMLInputElement) {
-    nameInput.addEventListener('input', () => { customCommandDraftName = nameInput.value; });
-  }
-
-  customPanel.querySelector<HTMLButtonElement>('[data-custom-clear]')?.addEventListener('click', () => {
-    customCommandDraft = '';
-    renderCustomPanel();
-    customPanel.querySelector<HTMLTextAreaElement>('#custom-command')?.focus({ preventScroll: true });
-    setStatus('Cleared the current batch in Batch Commander.', 'success');
-  });
-
-  if (saveForm instanceof HTMLFormElement && nameInput instanceof HTMLInputElement && input instanceof HTMLTextAreaElement) {
-    saveForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const name = nameInput.value.trim();
-      const commands = parseCustomCommands(input.value);
-      if (!name) {
-        setStatus('Enter a name for this saved command entry.', 'error');
-        nameInput.focus();
-        return;
-      }
-      if (commands.length === 0) {
-        setStatus('Enter at least one console command before saving.', 'error');
-        input.focus();
-        return;
-      }
-      const oversizedIndex = commands.findIndex((command) => command.length > MAX_CUSTOM_COMMAND_LENGTH);
-      if (oversizedIndex >= 0) {
-        setStatus(`Command ${oversizedIndex + 1} exceeds the ${MAX_CUSTOM_COMMAND_LENGTH}-character limit.`, 'error');
-        input.focus();
-        return;
-      }
-
-      const existingIndex = savedCustomCommands.findIndex((entry) => entry.name.toLowerCase() === name.toLowerCase());
-      if (existingIndex < 0 && savedCustomCommands.length >= MAX_SAVED_CUSTOM_COMMANDS) {
-        setStatus(`You can save up to ${MAX_SAVED_CUSTOM_COMMANDS} custom command entries. Delete one before adding another.`, 'error');
-        return;
-      }
-      if (!window.osfui?.request || !nativeBackendReady) {
-        setStatus('ConsoleCommandCenter.dll is not connected, so the batch file cannot be saved.', 'error');
-        return;
-      }
-      try {
-        const reply = await window.osfui.request<CommandBatchMutationReply>('console.command-center.commandBatchSave', { name, content: input.value });
-        if (!reply?.ok) throw new Error('Native backend did not confirm the saved file.');
-        setStatus(`${existingIndex >= 0 ? 'Updated' : 'Saved'} ${name}.txt in the user Command Batches folder.`, 'success');
-        customCommandDraftName = name;
-        customCommandDraft = input.value;
-        await refreshCommandBatches(false);
-      } catch (error) {
-        setStatus(`Could not save ${name}.txt: ${describe(error)}`, 'error');
-        nameInput.focus();
-      }
-    });
-  }
-
-  customPanel.querySelector<HTMLButtonElement>('[data-custom-refresh]')?.addEventListener('click', () => {
-    void refreshCommandBatches(false);
-  });
-
-  customPanel.querySelector<HTMLButtonElement>('[data-custom-auto-run-master]')?.addEventListener('click', async () => {
-    if (!window.osfui?.request || !nativeBackendReady) return;
-    const enabled = !commandBatchAutoRunEnabled;
-    try {
-      const reply = await window.osfui.request<CommandBatchAutoRunReply>('console.command-center.commandBatchAutoRunEnable', { enabled });
-      if (!reply?.ok) throw new Error('Native backend did not confirm the Auto Run setting.');
-      applyCommandBatchAutoRunReply(reply);
-      const selectedCount = commandBatchAutoRunNames.size;
-      setStatus(enabled
-        ? selectedCount
-          ? `Auto-Run enabled. ${selectedCount} batch file${selectedCount === 1 ? '' : 's'} will run ${commandBatchAutoRunDelaySeconds} seconds after a save loads.`
-          : 'Auto-Run enabled. Select On Load beside at least one batch file.'
-        : 'Auto-Run disabled. No batch files will run when a save loads.', 'success');
-      renderCustomPanel();
-      customPanel.querySelector<HTMLButtonElement>('[data-custom-auto-run-master]')?.focus({ preventScroll: true });
-    } catch (error) {
-      setStatus(`Could not update Auto-Run: ${describe(error)}`, 'error');
-    }
-  });
-
-  customPanel.querySelectorAll<HTMLButtonElement>('[data-custom-auto-run]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const entry = savedCustomCommands.find((candidate) => candidate.id === button.dataset.customAutoRun);
-      if (!entry || !window.osfui?.request || !nativeBackendReady) return;
-      const enabled = !commandBatchAutoRunNames.has(entry.name.toLowerCase());
-      try {
-        const reply = await window.osfui.request<CommandBatchAutoRunReply>('console.command-center.commandBatchAutoRunBatch', { name: entry.name, enabled });
-        if (!reply?.ok) throw new Error('Native backend did not confirm the batch Auto Run setting.');
-        applyCommandBatchAutoRunReply(reply);
-        setStatus(enabled
-          ? `${entry.name} will run after a save loads${commandBatchAutoRunEnabled ? '.' : ' once Auto-Run is turned on.'}`
-          : `${entry.name} will no longer run after a save loads.`, 'success');
-        renderCustomPanel();
-        customPanel.querySelector<HTMLButtonElement>(`[data-custom-auto-run="${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true });
-      } catch (error) {
-        setStatus(`Could not update ${entry.name}: ${describe(error)}`, 'error');
-      }
-    });
-  });
-
-  customPanel.querySelectorAll<HTMLButtonElement>('[data-custom-load]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const entry = savedCustomCommands.find((candidate) => candidate.id === button.dataset.customLoad);
-      if (!entry || !(input instanceof HTMLTextAreaElement) || !(nameInput instanceof HTMLInputElement)) return;
-      input.value = entry.commands;
-      if (lineNumbers instanceof HTMLElement) updateCustomCommandLineNumbers(input, lineNumbers);
-      nameInput.value = entry.name;
-      customCommandDraft = entry.commands;
-      customCommandDraftName = entry.name;
-      input.focus();
-      setStatus(`Loaded ${entry.name}. Review the commands before running them.`, 'success');
-    });
-  });
-
-  customPanel.querySelectorAll<HTMLButtonElement>('[data-custom-favorite]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const entry = savedCustomCommands.find((candidate) => candidate.id === button.dataset.customFavorite);
-      if (!entry) return;
-      entry.favorite = !entry.favorite;
-      if (entry.favorite) savedCustomCommandFavorites.add(entry.name.toLowerCase());
-      else savedCustomCommandFavorites.delete(entry.name.toLowerCase());
-      writeSavedCustomCommandFavorites();
-      setStatus(`${entry.favorite ? 'Added' : 'Removed'} ${entry.name} ${entry.favorite ? 'to' : 'from'} Favorites.`, 'success');
-      renderCustomPanel();
-      customPanel.querySelector<HTMLButtonElement>(`[data-custom-favorite="${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true });
-      renderNavigation();
-    });
-  });
-
-  customPanel.querySelectorAll<HTMLButtonElement>('[data-custom-delete]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const entry = savedCustomCommands.find((candidate) => candidate.id === button.dataset.customDelete);
-      if (!entry) return;
-      if (!window.osfui?.request || !nativeBackendReady) return;
-      try {
-        const reply = await window.osfui.request<CommandBatchMutationReply>('console.command-center.commandBatchDelete', { name: entry.name });
-        if (!reply?.ok) throw new Error('Native backend did not confirm the deletion.');
-        savedCustomCommandFavorites.delete(entry.name.toLowerCase());
-        writeSavedCustomCommandFavorites();
-        setStatus(`Deleted ${entry.name}.txt.`, 'success');
-        await refreshCommandBatches(false);
-      } catch (error) {
-        setStatus(`Could not delete ${entry.name}.txt: ${describe(error)}`, 'error');
-      }
-    });
-  });
-
-  const deleteAllButton = customPanel.querySelector<HTMLButtonElement>('[data-custom-delete-all]');
-  const deleteAllConfirm = customPanel.querySelector<HTMLElement>('[data-custom-delete-all-confirm]');
-  const deleteAllInput = customPanel.querySelector<HTMLInputElement>('[data-custom-delete-all-input]');
-  const deleteAllCancel = customPanel.querySelector<HTMLButtonElement>('[data-custom-delete-all-cancel]');
-  const deleteAllCommit = customPanel.querySelector<HTMLButtonElement>('[data-custom-delete-all-commit]');
-  deleteAllButton?.addEventListener('click', () => {
-    if (!deleteAllConfirm || !deleteAllInput) return;
-    deleteAllConfirm.hidden = false;
-    deleteAllInput.value = '';
-    if (deleteAllCommit) deleteAllCommit.disabled = true;
-    deleteAllInput.focus();
-  });
-  deleteAllInput?.addEventListener('input', () => {
-    if (deleteAllCommit) deleteAllCommit.disabled = deleteAllInput.value !== 'Delete';
-  });
-  deleteAllCancel?.addEventListener('click', () => {
-    if (deleteAllConfirm) deleteAllConfirm.hidden = true;
-  });
-  deleteAllCommit?.addEventListener('click', async () => {
-    if (deleteAllInput?.value !== 'Delete') return;
-    const deletedCount = savedCustomCommands.length;
-    if (!window.osfui?.request || !nativeBackendReady) return;
-    try {
-      const reply = await window.osfui.request<CommandBatchMutationReply>('console.command-center.commandBatchDeleteAll');
-      if (!reply?.ok) throw new Error('Native backend did not confirm the deletion.');
-      savedCustomCommandFavorites.clear();
-      writeSavedCustomCommandFavorites();
-      setStatus(`Deleted all ${deletedCount} command-batch files.`, 'success');
-      await refreshCommandBatches(false);
-    } catch (error) {
-      setStatus(`Could not delete all command-batch files: ${describe(error)}`, 'error');
-    }
-  });
-}
-
 function openSavedCustomCommand(entry: SavedCustomCommand): void {
   activeView = 'custom';
   query = '';
   search.value = '';
-  customCommandDraftName = entry.name;
-  customCommandDraft = entry.commands;
+  batchCommander.setDraft(entry.name, entry.commands);
   render();
-  customPanel.querySelector<HTMLTextAreaElement>('#custom-command')?.focus({ preventScroll: true });
+  batchCommander.focusEditor();
   setStatus(`Loaded ${entry.name}. Review the commands before running them.`, 'success');
 }
 
@@ -3584,7 +3076,7 @@ function switchView(view: string): void {
     selectedQuestKey = null;
   }
   render();
-  if (view === 'custom') void refreshCommandBatches(!commandBatchesLoaded);
+  if (view === 'custom') batchCommander.open();
 }
 
 modScanCancel.addEventListener('click', cancelModCatalogScan);
@@ -3594,23 +3086,7 @@ navigation.addEventListener('click', async (event) => {
   if (sampleButton && activeView === 'custom') {
     const name = sampleButton.dataset.includedBatch;
     if (!name) return;
-    const request = ++customSampleRequest, previousDraft = customCommandDraft;
-    try {
-      await ensureIncludedBatchFiles();
-      const reply = await window.osfui!.request<{ok:boolean;entry?:{commands:string}}>('console.command-center.includedBatch', {name});
-      if (!reply?.ok || typeof reply.entry?.commands !== 'string') throw new Error('Included file is missing or unreadable. Check the Included Batches folder.');
-      const content = reply.entry.commands;
-      const sample = SAMPLE_BATCHES.find(entry => entry.name === name) ?? SAMPLE_BATCHES.find(entry => entry.plugin && (content.includes('# CCC plugin: ' + entry.plugin) || content.includes('; CCC plugin: ' + entry.plugin)));
-      const plugins = sample?.plugin ? (await readOfficialPluginLoadOrder())?.plugins : undefined;
-      if (request !== customSampleRequest || activeView !== 'custom' || customCommandDraft !== previousDraft) return;
-      customCommandDraft = sample ? prepareSampleCommands(sample, plugins, content) : content;
-      customCommandDraftName = name;
-      renderCustomPanel();
-      customPanel.querySelector<HTMLTextAreaElement>('#custom-command')?.focus({ preventScroll: true });
-      setStatus(`Loaded ${name}.txt. Edit or review the commands before running.`, 'success');
-    } catch (error) {
-      if (request === customSampleRequest) setStatus(`Could not load ${name}: ${describe(error)}`, 'error');
-    }
+    await batchCommander.loadIncluded(name);
     return;
   }
   const sortButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-mod-sort]');
@@ -3755,11 +3231,9 @@ commandList.addEventListener('click', (event) => {
 
   const favoriteCustomToggle = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-favorite-custom-toggle]');
   if (favoriteCustomToggle?.dataset.favoriteCustomToggle) {
-    const entry = savedCustomCommands.find((candidate) => candidate.id === favoriteCustomToggle.dataset.favoriteCustomToggle);
+    const entry = batchCommander.find(favoriteCustomToggle.dataset.favoriteCustomToggle);
     if (!entry) return;
-    entry.favorite = false;
-    savedCustomCommandFavorites.delete(entry.name.toLowerCase());
-    writeSavedCustomCommandFavorites();
+    batchCommander.removeFavorite(entry);
     render();
     setStatus(`Removed ${entry.name} from Favorites.`, 'success');
     return;
@@ -3767,7 +3241,7 @@ commandList.addEventListener('click', (event) => {
 
   const favoriteCustomLoad = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-favorite-custom-load]');
   if (favoriteCustomLoad?.dataset.favoriteCustomLoad) {
-    const entry = savedCustomCommands.find((candidate) => candidate.id === favoriteCustomLoad.dataset.favoriteCustomLoad);
+    const entry = batchCommander.find(favoriteCustomLoad.dataset.favoriteCustomLoad);
     if (entry) openSavedCustomCommand(entry);
     return;
   }
@@ -4287,7 +3761,7 @@ async function connectNativeBackend(): Promise<boolean> {
       idCatalogLoaded = false;
       officialLoadOrderLoading = null;
     }
-    void importCommandBatchAutoRunReports();
+    void batchCommander.importAutoRunReports();
     footerNativeStatus.textContent = 'READY';
     setStatus(`${reply.backend}${reply.build ? ` ${reply.build}` : ''} connected.`, 'success');
   } catch (error) {
@@ -4300,7 +3774,7 @@ async function connectNativeBackend(): Promise<boolean> {
   }
 
   render();
-  if (activeView === 'custom' && !commandBatchesLoaded) void refreshCommandBatches(true);
+  if (activeView === 'custom') batchCommander.refreshIfNeeded();
   return true;
 }
 

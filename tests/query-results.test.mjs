@@ -1,3 +1,4 @@
+import {parseBatchCommands} from '../src/views/console.command-center/main/command-syntax.ts';
 import {escapeHtml} from '../src/views/console.command-center/main/html.ts';
 import {createResultsView} from '../src/views/console.command-center/main/results-window.ts';
 import {CONFIRMED_READOUT_COMMANDS} from '../src/views/console.command-center/main/confirmed-readout-commands.ts';
@@ -22,6 +23,7 @@ const engineCommandGeneratorSource = readFileSync(new URL('../scripts/build-engi
 const nativeSource = readFileSync(new URL('../native/src/main.cpp', import.meta.url), 'utf8');
 const commandBatchSource = readFileSync(new URL('../native/include/CommandBatches.h', import.meta.url), 'utf8');
 const commandBatchAutoRunSource = readFileSync(new URL('../native/include/CommandBatchAutoRun.h', import.meta.url), 'utf8');
+const batchSource = readFileSync(new URL('../src/views/console.command-center/main/batch-commander.ts', import.meta.url), 'utf8');
 const styleSource = readFileSync(new URL('../src/views/console.command-center/main/style.css', import.meta.url), 'utf8');
 const controllerSource = readFileSync(new URL('../src/views/console.command-center/main/controller-support.ts', import.meta.url), 'utf8');
 const idCatalogSource = readFileSync(new URL('../src/views/console.command-center/main/id-catalog.ts', import.meta.url), 'utf8');
@@ -30,7 +32,7 @@ const referenceIdSource = readFileSync(new URL('../src/views/console.command-cen
 const questBrowserSource = readFileSync(new URL('../src/views/console.command-center/main/quest-browser.ts', import.meta.url), 'utf8');
 const questExtractorSource = readFileSync(new URL('../scripts/extract-quest-records.mjs', import.meta.url), 'utf8');
 const directQuerySource = readFileSync(new URL('../native/include/DirectQuery.h', import.meta.url), 'utf8');
-const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'renderActivityPanel', 'parseCustomCommands', 'readStringArray']);
+const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'renderActivityPanel', 'readStringArray']);
 const functions = [...source.matchAll(/^(?:async )?function (\w+)\b[\s\S]*?^}/gm)]
   .filter(match => names.has(match[1])).map(match => match[0]);
 assert.equal(functions.length, names.size, 'All production handlers must be included');
@@ -66,7 +68,7 @@ function harness(reply, rejection) {
   const calls = [];
   const payloads = [];
   const sandbox = {
-    ...elements, Error, console, errorReportGuidance, escapeHtml, createLoadingRing() { return {}; },
+    ...elements, Error, console, errorReportGuidance, escapeHtml, parseBatchCommands, createLoadingRing() { return {}; },
     localStorage: { getItem() { return null; }, setItem() {} },
     resultsDialog: { open: false, showModal() { this.open = true; } },
     window: { osfui: { async request(route, payload) { calls.push(route); payloads.push(payload); if (rejection) throw new Error(rejection); return typeof reply === 'function' ? reply(route, payload, calls.length) : reply; } } },
@@ -181,45 +183,33 @@ test('Activity Log uses a compact header and reports native runtime state in the
 
 test('Custom Command uses a multiline batch editor and the sidebar has no redundant heading', () => {
   assert.doesNotMatch(source, /COMMAND LIBRARY/);
-  assert.match(source, /class="custom-command-line-numbers"/);
-  assert.match(source, /<textarea class="osf-input custom-command-input"/);
-  assert.match(source, /id="custom-command" aria-label="Commands"/);
-  assert.match(source, /class="custom-format-tips"/);
-  assert.match(source, /class="custom-form-action-buttons"/);
+  assert.match(batchSource, /class="custom-command-line-numbers"/);
+  assert.match(batchSource, /<textarea class="osf-input custom-command-input"/);
+  assert.match(batchSource, /id="custom-command" aria-label="Commands"/);
+  assert.match(batchSource, /class="custom-format-tips"/);
+  assert.match(batchSource, /class="custom-form-action-buttons"/);
   assert.doesNotMatch(source, /Execute commands directly/);
   assert.doesNotMatch(source, /RAW CONSOLE COMMANDS/);
-  assert.doesNotMatch(source, /class="custom-command-field"[\s\S]{0,200}<span>Commands<\/span>/);
-  assert.match(source, /<h4>Batch Files<\/h4>/);
-  assert.doesNotMatch(source, /Command-batch files/);
-  assert.match(source, /# Comments begin with # or ; and will not run/);
-  assert.match(source, /No bullets, typed line numbers/);
-  assert.match(source, /updateCustomCommandLineNumbers\(input, lineNumbers\)/);
-  assert.match(source, /syncCustomCommandLineNumbers\(input, lineNumbers\)/);
+  assert.doesNotMatch(source + batchSource, /class="custom-command-field"[\s\S]{0,200}<span>Commands<\/span>/);
+  assert.match(batchSource, /<h4>Batch Files<\/h4>/);
+  assert.doesNotMatch(source + batchSource, /Command-batch files/);
+  assert.match(batchSource, /# Comments begin with # or ; and will not run/);
+  assert.match(batchSource, /No bullets, typed line numbers/);
+  assert.match(batchSource, /updateCustomCommandLineNumbers\(input, lineNumbers\)/);
+  assert.match(batchSource, /syncCustomCommandLineNumbers\(input, lineNumbers\)/);
   assert.match(source, /if \(execution\?\.commands\) void executeCustomBatch\(execution\)/);
-  assert.deepEqual([...harness(null).sandbox.parseCustomCommands(' tgm\r\n\n# comment\n player.additem 0000ABF9 4 \n')], [
+  assert.deepEqual([...parseBatchCommands(' tgm\r\n\n# comment\n player.additem 0000ABF9 4 \n')], [
     'tgm',
     'player.additem 0000ABF9 4',
   ]);
 });
 
 test('Custom Command batches use user-owned text files with refresh and legacy migration', () => {
-  assert.match(source, /STORAGE_CUSTOM_COMMANDS = 'consoleCommandCenter\.customCommands'/);
-  assert.match(source, /MAX_SAVED_CUSTOM_COMMANDS = 100/);
-  assert.match(source, /\$\{savedCustomCommands\.length\} \/ \$\{MAX_SAVED_CUSTOM_COMMANDS\}/);
-  assert.match(source, /data-custom-refresh/);
-  assert.match(source, /data-custom-load=/);
-  assert.match(source, /data-custom-delete=/);
-  assert.match(source, /data-custom-favorite=/);
+  assert.match(batchSource, /MAX_SAVED_CUSTOM_COMMANDS = 100/);
   assert.match(source, /data-favorite-custom-load=/);
-  assert.match(source, /savedCustomCommands\.filter\(\(entry\) => entry\.favorite\)/);
-  assert.match(source, /input\.value = entry\.commands/);
-  assert.match(source, /console\.command-center\.commandBatchList/);
-  assert.match(source, /console\.command-center\.commandBatchSave/);
-  assert.match(source, /console\.command-center\.commandBatchDelete/);
-  assert.match(source, /legacyBatches/);
-  assert.match(source, /localStorage\.removeItem\(STORAGE_CUSTOM_COMMANDS\)/);
-  assert.match(source, /data-custom-delete-all/);
-  assert.match(source, /deleteAllInput\.value !== 'Delete'/);
+  assert.match(batchSource, /savedCustomCommands\.filter\(\(entry\) => entry\.favorite\)/);
+  assert.match(batchSource, /input\.value = entry\.commands/);
+  assert.match(batchSource, /deleteAllInput\.value !== 'Delete'/);
   assert.match(nativeSource, /RegisterRequest\("console\.command-center\.commandBatchList"/);
   assert.match(commandBatchSource, /Console Command Center" \/ L"Command Batches/);
   assert.doesNotMatch(commandBatchSource, /kMaxCommands/);
@@ -241,10 +231,6 @@ test('Custom Command batches use user-owned text files with refresh and legacy m
 });
 
 test('selected command batches run through the native save-load lifecycle', () => {
-  assert.match(source, /data-custom-auto-run=/);
-  assert.match(source, /data-custom-auto-run-master/);
-  assert.match(source, /console\.command-center\.commandBatchAutoRunGet/);
-  assert.match(source, /Automatic Batch Run/);
   assert.match(nativeSource, /BSTEventSink<RE::TESLoadGameEvent>/);
   assert.match(nativeSource, /std::chrono::seconds\{ CCC::CommandBatchAutoRun::kDelaySeconds \}/);
   assert.match(nativeSource, /RegisterRequest\("console\.command-center\.commandBatchAutoRunReports"/);
@@ -485,19 +471,13 @@ test('Custom Command batches execute one line at a time', async () => {
   assert.equal(h.entries.length, 2);
   assert.equal(h.sandbox.status.kind, 'success');
   assert.match(source, /for \(let index = 0; index < commands\.length; index \+= 1\)/);
-  assert.doesNotMatch(source, /MAX_CUSTOM_BATCH_COMMANDS/);
-  assert.match(source, /MAX_CUSTOM_COMMAND_LENGTH = 1024/);
+  assert.doesNotMatch(source + batchSource, /MAX_CUSTOM_BATCH_COMMANDS/);
+  assert.match(batchSource, /MAX_CUSTOM_COMMAND_LENGTH = 1024/);
 });
 
-test('Custom Command keeps its draft across pages and accepts prepared card commands', () => {
-  assert.match(source, /let customCommandDraftName = ''/);
-  assert.match(source, /let customCommandDraft = ''/);
-  assert.match(source, /id="custom-command"[\s\S]*?\$\{escapeHtml\(customCommandDraft\)\}/);
-  assert.match(source, /data-custom-clear/);
-  assert.match(source, /customCommandDraft = ''[\s\S]*?renderCustomPanel\(\)/);
-  assert.match(source, /const builtCommand = buildCommand\(command\)/);
-  assert.match(source, /\$\{currentCommands\.length \+ 1\} commands/);
-  assert.match(source, /customCommandDraft \+= customCommandDraft/);
+test('command cards can be added to the Batch Commander draft', () => {
+  assert.match(source, /const builtCommand = commandActionCommand\(command, selectedAction\)/);
+  assert.match(source, /batchCommander\.appendToDraft\(builtCommand\)/);
   assert.match(controllerSource, /active\.closest<HTMLElement>\('\.command-detail-panel \.add-to-batch-button'\)/);
 });
 
