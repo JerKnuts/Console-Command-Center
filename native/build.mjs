@@ -21,7 +21,7 @@ function run(command, args) {
 
 try {
   await run(process.execPath, [resolve(projectRoot, 'native', 'setup-deps.mjs')]);
-  await run('xmake', ['build', '-P', projectRoot]);
+  await run('xmake', ['build', '-y', '-P', projectRoot]);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
