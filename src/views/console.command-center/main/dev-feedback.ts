@@ -1,3 +1,4 @@
+import { escapeHtml } from './html.ts';
 import { showAreaIdentification } from './area-identification-dialog.ts';
 import { commitAreaNameChange } from './area-name-overrides.ts';
 import type { CurrentArea } from './area-identification.ts';
@@ -51,7 +52,6 @@ export function devFeedbackTestedClass(record: DevFeedbackRecord, alreadyTested 
   return outcome?' dev-tested dev-'+outcome:tested.has(identity)?' dev-tested':'';
 }
 
-const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll("'", '&#39;');
 
 export function devFeedbackResults(kind: string): string[] {
   return ['Working', 'Issues', ...(kind === 'ID' ? ['Reference Only'] : [])];
@@ -64,15 +64,15 @@ function isWorking(record:DevFeedbackRecord):boolean {
 
 export function devFeedbackButton(record: DevFeedbackRecord): string {
   if(!enabled)return '';
-  const data=escape(JSON.stringify(record));
+  const data=escapeHtml(JSON.stringify(record));
   return `<button class="osf-btn osf-btn--sm dev-feedback-button" type="button" data-dev-record="${data}">Test Report</button>`;
 }
 
 export function devFeedbackRow(row:string,record:DevFeedbackRecord):string {
   if(!enabled)return row;
   const outcome=outcomes.get(devFeedbackIdentity(record))?.status??(record.alreadyTested?'working':undefined);
-  const buttons=devFeedbackResults(record.kind).map(value=>`<button class="osf-btn osf-btn--sm dev-feedback-row-button" type="button" data-dev-record="${escape(JSON.stringify(record))}" data-dev-action="${value}" aria-pressed="${devFeedbackOutcome(value)===outcome}">${value}</button>${value==='Working'&&record.kind==='ID'&&record.recordType==='CELL'?`<button class="osf-btn osf-btn--sm dev-feedback-row-button dev-identify-area" type="button" data-dev-record="${escape(JSON.stringify(record))}" data-dev-action="Identify Current Area">Identify Current Area</button>`:''}`).join('');
-  return `<div class="dev-feedback-list-row">${row}<span class="dev-feedback-row-actions" role="group" aria-label="Test result for ${escape(record.name)}">${buttons}</span></div>`;
+  const buttons=devFeedbackResults(record.kind).map(value=>`<button class="osf-btn osf-btn--sm dev-feedback-row-button" type="button" data-dev-record="${escapeHtml(JSON.stringify(record))}" data-dev-action="${value}" aria-pressed="${devFeedbackOutcome(value)===outcome}">${value}</button>${value==='Working'&&record.kind==='ID'&&record.recordType==='CELL'?`<button class="osf-btn osf-btn--sm dev-feedback-row-button dev-identify-area" type="button" data-dev-record="${escapeHtml(JSON.stringify(record))}" data-dev-action="Identify Current Area">Identify Current Area</button>`:''}`).join('');
+  return `<div class="dev-feedback-list-row">${row}<span class="dev-feedback-row-actions" role="group" aria-label="Test result for ${escapeHtml(record.name)}">${buttons}</span></div>`;
 }
 
 export function formatDevFeedback(reports: DevFeedbackReport[]): string {
@@ -183,7 +183,7 @@ export function installDevFeedback(options: { version: string; rerender: () => v
     dialog.className = 'dev-feedback-dialog osf-card';
     let selectedStatus = directIssue?'Issues':'',selectedGroup=directIssue?'Issues':'';
     dialog.setAttribute('aria-label', 'Test report for ' + record.name);
-    dialog.innerHTML = `<form method="dialog"><p class="osf-eyebrow">DEV MODE TEST REPORT</p><h3>${escape(record.name)}</h3><p>${escape(record.kind)}${record.id ? ' · ' + escape(record.id) : ''}</p>${directIssue?'':`<fieldset><legend>Result (optional)</legend>${devFeedbackResults(record.kind).map(value => `<button class="osf-btn osf-btn--sm" type="button" data-dev-result="${value}" aria-pressed="false">${value}</button>`).join('')}</fieldset>`}<label class="dev-feedback-issue-detail"${directIssue?'':' hidden'}>Issue result<select class="osf-input" data-issue-result aria-label="Issue result"><option value="Issues">Issue found</option><option value="Not noticeable">Not noticeable</option></select></label>${record.kind === 'ID'&&!directIssue ? '<p class="game-settings-reference-note">Reference Only: hide this entry outside Advanced Options and sort it below normal entries.</p>' : ''}<label class="dev-feedback-comment-label">Comment (optional)<textarea class="osf-input" name="comment" rows="5" maxlength="4000" aria-label="Test comment"></textarea></label><p class="dev-feedback-error" role="alert"></p><div class="dev-feedback-actions"><button class="osf-btn osf-btn--sm" type="button" data-cancel-report>Cancel</button><button class="osf-btn osf-btn--sm osf-btn--osf-accent" type="submit">Save Report</button></div></form>`;
+    dialog.innerHTML = `<form method="dialog"><p class="osf-eyebrow">DEV MODE TEST REPORT</p><h3>${escapeHtml(record.name)}</h3><p>${escapeHtml(record.kind)}${record.id ? ' · ' + escapeHtml(record.id) : ''}</p>${directIssue?'':`<fieldset><legend>Result (optional)</legend>${devFeedbackResults(record.kind).map(value => `<button class="osf-btn osf-btn--sm" type="button" data-dev-result="${value}" aria-pressed="false">${value}</button>`).join('')}</fieldset>`}<label class="dev-feedback-issue-detail"${directIssue?'':' hidden'}>Issue result<select class="osf-input" data-issue-result aria-label="Issue result"><option value="Issues">Issue found</option><option value="Not noticeable">Not noticeable</option></select></label>${record.kind === 'ID'&&!directIssue ? '<p class="game-settings-reference-note">Reference Only: hide this entry outside Advanced Options and sort it below normal entries.</p>' : ''}<label class="dev-feedback-comment-label">Comment (optional)<textarea class="osf-input" name="comment" rows="5" maxlength="4000" aria-label="Test comment"></textarea></label><p class="dev-feedback-error" role="alert"></p><div class="dev-feedback-actions"><button class="osf-btn osf-btn--sm" type="button" data-cancel-report>Cancel</button><button class="osf-btn osf-btn--sm osf-btn--osf-accent" type="submit">Save Report</button></div></form>`;
     document.body.append(dialog);
     const resultButtons = dialog.querySelectorAll<HTMLButtonElement>('[data-dev-result]');
     resultButtons.forEach((resultButton) => resultButton.addEventListener('click', () => {

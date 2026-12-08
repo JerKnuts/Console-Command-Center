@@ -1,3 +1,5 @@
+import {escapeHtml} from '../src/views/console.command-center/main/html.ts';
+import {createResultsView} from '../src/views/console.command-center/main/results-window.ts';
 import {CONFIRMED_READOUT_COMMANDS} from '../src/views/console.command-center/main/confirmed-readout-commands.ts';
 import {errorReportGuidance} from '../src/views/console.command-center/main/error-guidance.ts';
 import {ENGINE_COMMAND_LIBRARY} from '../src/views/console.command-center/main/engine-command-library.ts';
@@ -28,7 +30,7 @@ const referenceIdSource = readFileSync(new URL('../src/views/console.command-cen
 const questBrowserSource = readFileSync(new URL('../src/views/console.command-center/main/quest-browser.ts', import.meta.url), 'utf8');
 const questExtractorSource = readFileSync(new URL('../scripts/extract-quest-records.mjs', import.meta.url), 'utf8');
 const directQuerySource = readFileSync(new URL('../native/include/DirectQuery.h', import.meta.url), 'utf8');
-const names = new Set(['executeConsole', 'executeCustomBatch', 'showResults', 'extractResultIds', 'parseInventoryResults', 'renderInventoryResults', 'describe', 'escapeHtml', 'renderActivityPanel', 'parseCustomCommands', 'readStringArray']);
+const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'renderActivityPanel', 'parseCustomCommands', 'readStringArray']);
 const functions = [...source.matchAll(/^(?:async )?function (\w+)\b[\s\S]*?^}/gm)]
   .filter(match => names.has(match[1])).map(match => match[0]);
 assert.equal(functions.length, names.size, 'All production handlers must be included');
@@ -64,21 +66,22 @@ function harness(reply, rejection) {
   const calls = [];
   const payloads = [];
   const sandbox = {
-    ...elements, Error, console, errorReportGuidance, createLoadingRing() { return {}; },
+    ...elements, Error, console, errorReportGuidance, escapeHtml, createLoadingRing() { return {}; },
     localStorage: { getItem() { return null; }, setItem() {} },
     resultsDialog: { open: false, showModal() { this.open = true; } },
     window: { osfui: { async request(route, payload) { calls.push(route); payloads.push(payload); if (rejection) throw new Error(rejection); return typeof reply === 'function' ? reply(route, payload, calls.length) : reply; } } },
     nativeBackendReady: true, executionCount: 0, lastCommand: '', activeView: 'Targets',
-    inventoryResultRows: [],
-    INVENTORY_TYPE_LABELS: {
-      WEAP: 'Weapons', ARMO: 'Armor & Apparel', AMMO: 'Ammo', AID: 'Aid & Consumables',
-      BOOK: 'Books', NOTE: 'Notes', KEY: 'Keys', MISC: 'Miscellaneous & Resources',
-      INGR: 'Ingredients', SPEL: 'Spells & Powers', OTHER: 'Other',
-    },
     addActivity(execution, outcome, message) { entries.push({ ...execution, outcome, message }); },
     setStatus(message, kind) { sandbox.status = { message, kind }; },
     addRecent() {}, render() {}, loadQuestStatus: async () => {},
   };
+  // The production Results window, driven with stand-in page elements.
+  sandbox.showResults = createResultsView({
+    dialog: sandbox.resultsDialog, title: elements.resultsTitle, command: elements.resultsCommand, status: elements.resultsStatus,
+    idActions: elements.resultsIdActions, output: elements.resultsOutput, inventoryToolbar: elements.inventoryResultsToolbar,
+    inventorySearch: elements.inventoryResultsSearch, inventorySearchClear: {}, inventorySort: elements.inventoryResultsSort,
+    inventory: elements.inventoryResults, footer: elements.resultsFooter,
+  }, { createSpinner: () => ({}), syncSearchClear() {} }).show;
   vm.createContext(sandbox);
   vm.runInContext(js, sandbox);
   return { sandbox, entries, calls, payloads, async run(capture = true) {
@@ -94,40 +97,6 @@ test('large inventory output stays intact in the window and saved entry, not sta
   assert.equal(h.entries[0].message, `Result: ${output}`);
   assert.ok(h.sandbox.status.message.length < 100);
   assert.equal(h.calls[0], 'console.command-center.query');
-});
-
-test('structured inventory is searchable data with normalized IDs and counts', () => {
-  const h = harness(null);
-  const output = [
-    'CCC_INVENTORY_V1',
-    'TYPE\tFORM_ID\tCOUNT\tNAME',
-    'WEAP\t00ab12cd\t2\tBeowulf',
-    'AID\t000055aa\t12\tMed Pack',
-    'SUMMARY\t2 inventory entries.',
-  ].join('\n');
-  const rows = h.sandbox.parseInventoryResults(output);
-  assert.equal(rows.length, 2);
-  assert.deepEqual({ ...rows[0] }, { type: 'WEAP', id: '00AB12CD', count: 2, name: 'Beowulf' });
-  assert.deepEqual({ ...rows[1] }, { type: 'AID', id: '000055AA', count: 12, name: 'Med Pack' });
-});
-
-test('inventory type categories start collapsed and search opens matching groups', () => {
-  const h = harness(null);
-  h.sandbox.inventoryResultRows = h.sandbox.parseInventoryResults([
-    'CCC_INVENTORY_V1',
-    'TYPE\tFORM_ID\tCOUNT\tNAME',
-    'WEAP\t00AB12CD\t2\tBeowulf',
-    'AID\t000055AA\t12\tMed Pack',
-  ].join('\n'));
-  h.sandbox.renderInventoryResults();
-  assert.match(h.sandbox.inventoryResults.innerHTML, /<details class="inventory-type-group">/);
-  assert.doesNotMatch(h.sandbox.inventoryResults.innerHTML, /inventory-type-group" open/);
-
-  h.sandbox.inventoryResultsSearch.value = 'med';
-  h.sandbox.renderInventoryResults();
-  assert.match(h.sandbox.inventoryResults.innerHTML, /inventory-type-group" open/);
-  assert.match(h.sandbox.inventoryResults.innerHTML, /Med Pack/);
-  assert.doesNotMatch(h.sandbox.inventoryResults.innerHTML, /Beowulf/);
 });
 
 test('zero is a valid inspection result', async () => {
@@ -297,9 +266,7 @@ test('ID Browser and Mod Browser records can be saved and reopened from Favorite
 });
 
 test('quest inspection returns controller focus to the right-panel inspect button', () => {
-  assert.match(source, /let resultsReturnFocus:/);
-  assert.match(source, /resultsDialog\.addEventListener\('close'/);
-  assert.match(source, /resultsReturnFocus = \(\) => \[\.\.\.commandList\.querySelectorAll<HTMLButtonElement>\('\[data-quest-inspect\]'\)\]/);
+  assert.match(source, /resultsWindow\.returnFocusTo\(\(\) => \[\.\.\.commandList\.querySelectorAll<HTMLButtonElement>\('\[data-quest-inspect\]'\)\]/);
   assert.match(source, /button\.dataset\.questId === inspectedQuestId/);
 });
 
@@ -740,7 +707,8 @@ test('ID Browser rows show only names while record details stay in the informati
 });
 
 test('search fields expose clear buttons and ID Browser relies on sidebar categories', () => {
-  assert.equal((source.match(/class="search-clear"/g) ?? []).length, 3);
+  const resultsSource = readFileSync(new URL('../src/views/console.command-center/main/results-window.ts', import.meta.url), 'utf8');
+  assert.equal(((source + resultsSource).match(/class="search-clear"/g) ?? []).length, 3);
   assert.match(source, /function clearSearchInput\(input: HTMLInputElement\)/);
   assert.match(source, /input\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\)/);
   assert.match(styleSource, /\.search-clear\[hidden\]\s*\{\s*display:\s*none;/);

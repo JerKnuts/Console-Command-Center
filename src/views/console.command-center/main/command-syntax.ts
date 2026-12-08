@@ -1,3 +1,4 @@
+import { escapeHtml } from './html.ts';
 export type CommandToken = { text: string; kind: 'plain' | 'command' | 'target' | 'id' | 'number' | 'string' | 'keyword' | 'comment' };
 
 // Console comments end at the newline, except inside double-quoted arguments.
@@ -39,11 +40,10 @@ export function parseBatchCommands(content: string): string[] {
   ).filter(Boolean);
 }
 
-const escapeText = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 export function highlightCommands(content: string): string {
   return content.split(/\r?\n/).map(line => '<span class="command-source-line">' + (tokenizeCommandLine(line).map(token =>
-    token.kind === 'plain' ? escapeText(token.text) : `<span class="command-syntax-${token.kind}">${escapeText(token.text)}</span>`,
+    token.kind === 'plain' ? escapeHtml(token.text) : `<span class="command-syntax-${token.kind}">${escapeHtml(token.text)}</span>`,
   ).join('') || '<br>') + '</span>').join('');
 }
 

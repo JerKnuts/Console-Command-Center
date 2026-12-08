@@ -1,6 +1,8 @@
 import { activityItemIsTeleport, activityItemFromRecord, readActivityItem, resolveActivityItem, sameActivityItem, type ActivityItem } from './activity-items';
 import { resolveFavoriteIds } from './favorite-id-resolution';
 import { errorReportGuidance } from './error-guidance';
+import { escapeHtml } from './html';
+import { mountResultsWindow } from './results-window';
 import { createDiagnosticLog } from './diagnostic-log';
 declare const __CCC_DIAGNOSTIC_TEST__: boolean;
 import { createNativeReconnect } from './native-reconnect';
@@ -209,13 +211,6 @@ type EffectiveTotalReply = EffectiveTotalRequest & {
   calculatedBase: number;
   resultingEffective: number;
   command: string;
-};
-
-type InventoryResultRow = {
-  type: string;
-  id: string;
-  count: number;
-  name: string;
 };
 
 type CloseReply = {
@@ -592,37 +587,14 @@ app.innerHTML = `
   </div>
 `;
 
-const resultsDialog = document.createElement('dialog');
-resultsDialog.className = 'results-dialog';
-resultsDialog.setAttribute('aria-labelledby', 'results-title');
-resultsDialog.innerHTML = `
-  <div class="osf-tricolor popup-stripe" aria-hidden="true"></div>
-  <header class="results-head"><div><p class="osf-eyebrow">INSPECTION RESULTS</p><h2 id="results-title"></h2></div>
-    <button class="osf-btn osf-btn--sm osf-btn--ghost" id="results-close" type="button" data-controller-hint="B">Close</button></header>
-  <code id="results-command"></code>
-  <p id="results-status" role="status"></p>
-  <div class="results-id-actions" id="results-id-actions" hidden></div>
-  <div class="inventory-results-toolbar" id="inventory-results-toolbar" hidden>
-    <label><span class="osf-eyebrow">SEARCH INVENTORY</span><span class="search-field"><input class="osf-input" id="inventory-results-search" type="search" autocomplete="off" placeholder="Search item name, type, or Form ID..."><button class="search-clear" id="inventory-results-search-clear" type="button" aria-label="Clear inventory search" title="Clear search" hidden>×</button></span></label>
-    <label><span class="osf-eyebrow">SORT</span><select class="osf-input" id="inventory-results-sort"><option value="type">Type, then name</option><option value="name">Name</option><option value="id">Form ID</option><option value="count">Quantity, highest first</option></select></label>
-  </div>
-  <div class="inventory-results" id="inventory-results" hidden></div>
-  <pre id="results-output" tabindex="0" aria-label="Command output"></pre>
-  <footer id="results-footer">Results are saved in Command Log. Select text to copy it. Escape closes this window.</footer>`;
-document.body.append(resultsDialog);
-const resultsTitle = requiredElement('#results-title', HTMLElement);
-const resultsCommand = requiredElement('#results-command', HTMLElement);
-const resultsStatus = requiredElement('#results-status', HTMLElement);
-const resultsIdActions = requiredElement('#results-id-actions', HTMLElement);
-const resultsOutput = requiredElement('#results-output', HTMLElement);
-const inventoryResultsToolbar = requiredElement('#inventory-results-toolbar', HTMLElement);
-const inventoryResultsSearch = requiredElement('#inventory-results-search', HTMLInputElement);
-const inventoryResultsSearchClear = requiredElement('#inventory-results-search-clear', HTMLButtonElement);
-const inventoryResultsSort = requiredElement('#inventory-results-sort', HTMLSelectElement);
-const inventoryResults = requiredElement('#inventory-results', HTMLElement);
-const resultsFooter = requiredElement('#results-footer', HTMLElement);
-let inventoryResultRows: InventoryResultRow[] = [];
-let resultsReturnFocus: (() => HTMLElement | null) | null = null;
+const resultsWindow = mountResultsWindow({
+  copyId: (id) => void copyResultId(id),
+  createSpinner: () => createLoadingRing('small'),
+  syncSearchClear,
+  clearSearchInput,
+});
+const resultsDialog = resultsWindow.dialog;
+const showResults = resultsWindow.show;
 
 function syncSearchClear(input: HTMLInputElement, button: HTMLButtonElement): void {
   button.hidden = input.value.length === 0;
@@ -632,99 +604,6 @@ function clearSearchInput(input: HTMLInputElement): void {
   input.value = '';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.focus();
-}
-
-requiredElement('#results-close', HTMLButtonElement).addEventListener('click', () => resultsDialog.close());
-// Handle Escape here so it cannot also close the entire CCC view.
-resultsDialog.addEventListener('keydown', (event) => {
-  event.stopPropagation();
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    resultsDialog.close();
-  }
-});
-resultsDialog.addEventListener('close', () => {
-  const resolveTarget = resultsReturnFocus;
-  resultsReturnFocus = null;
-  if (resolveTarget) requestAnimationFrame(() => resolveTarget()?.focus({ preventScroll: true }));
-});
-
-function showResults(title: string, command: string, output: string, state: 'loading' | 'ready' | 'error'): void {
-  resultsTitle.textContent = title;
-  resultsCommand.textContent = command;
-  resultsStatus.textContent = state === 'loading' ? 'Reading game data…'
-    : state === 'error' ? 'Inspection failed — no value was verified.'
-    : `${output.length.toLocaleString()} characters • saved in Command Log`;
-  resultsStatus.dataset.state = state;resultsStatus.setAttribute('aria-busy',String(state==='loading'));if(state==='loading')resultsStatus.prepend(createLoadingRing('small'));
-  const isInventory = state === 'ready' && output.startsWith('CCC_INVENTORY_V1\n');
-  const resultIds = state === 'ready' && !isInventory ? extractResultIds(output) : [];
-  resultsIdActions.hidden = resultIds.length === 0;
-  resultsIdActions.innerHTML = resultIds.map((id) => `<button class="osf-btn osf-btn--sm" type="button" data-copy-result-id="${id}">Copy ID <code>${id}</code></button>`).join('');
-  inventoryResultRows = isInventory ? parseInventoryResults(output) : [];
-  inventoryResultsToolbar.hidden = !isInventory;
-  inventoryResults.hidden = !isInventory;
-  resultsOutput.hidden = isInventory;
-  resultsFooter.textContent = isInventory
-    ? 'Use Copy ID beside any item. Results are saved in Command Log. Escape closes this window.'
-    : state === 'error'
-      ? errorReportGuidance('Results are saved in Command Log. Select text to copy it. Escape closes this window.')
-      : 'Results are saved in Command Log. Select text to copy it. Escape closes this window.';
-  if (isInventory) {
-    inventoryResultsSearch.value = '';
-    syncSearchClear(inventoryResultsSearch, inventoryResultsSearchClear);
-    inventoryResultsSort.value = 'type';
-    renderInventoryResults();
-  } else {
-    resultsOutput.textContent = output;
-    resultsOutput.scrollTop = 0;
-  }
-  if (!resultsDialog.open) resultsDialog.showModal();
-}
-
-function extractResultIds(output: string): string[] {
-  return [...new Set(output.match(/\b[0-9A-F]{8}\b/gi)?.map((id) => id.toUpperCase()) ?? [])];
-}
-
-const INVENTORY_TYPE_LABELS: Record<string, string> = {
-  WEAP: 'Weapons', ARMO: 'Armor & Apparel', AMMO: 'Ammo', AID: 'Aid & Consumables',
-  BOOK: 'Books', NOTE: 'Notes', KEY: 'Keys', MISC: 'Miscellaneous & Resources',
-  INGR: 'Ingredients', SPEL: 'Spells & Powers', OTHER: 'Other',
-};
-
-function parseInventoryResults(output: string): InventoryResultRow[] {
-  return output.split(/\r?\n/).slice(2).flatMap((line) => {
-    if (!line || line.startsWith('SUMMARY\t')) return [];
-    const [type, id, countText, ...nameParts] = line.split('\t');
-    const count = Number(countText);
-    if (!type || !/^[0-9A-F]{8}$/i.test(id ?? '') || !Number.isFinite(count) || nameParts.length === 0) return [];
-    return [{ type, id: id.toUpperCase(), count, name: nameParts.join(' ') }];
-  });
-}
-
-function renderInventoryResults(): void {
-  const term = inventoryResultsSearch.value.trim().toLowerCase();
-  const sort = inventoryResultsSort.value;
-  const rows = inventoryResultRows.filter((row) => !term || [row.name, row.id, row.type, INVENTORY_TYPE_LABELS[row.type] ?? 'Other']
-    .some((value) => value.toLowerCase().includes(term)));
-  rows.sort((a, b) => sort === 'count' ? b.count - a.count || a.name.localeCompare(b.name)
-    : sort === 'id' ? a.id.localeCompare(b.id)
-      : sort === 'name' ? a.name.localeCompare(b.name)
-        : (INVENTORY_TYPE_LABELS[a.type] ?? a.type).localeCompare(INVENTORY_TYPE_LABELS[b.type] ?? b.type) || a.name.localeCompare(b.name));
-  const renderRow = (row: InventoryResultRow) => `<article class="inventory-result-row"><span class="inventory-result-name">${escapeHtml(row.name)}</span><span class="inventory-result-type">${escapeHtml(INVENTORY_TYPE_LABELS[row.type] ?? row.type)}</span><strong class="inventory-result-count">${row.count.toLocaleString()}</strong><code>${escapeHtml(row.id)}</code><button class="osf-btn osf-btn--sm" type="button" data-copy-inventory-id="${escapeHtml(row.id)}">Copy ID</button></article>`;
-  let contents = '';
-  if (sort === 'type') {
-    const groups = new Map<string, InventoryResultRow[]>();
-    for (const row of rows) {
-      const group = groups.get(row.type) ?? [];
-      group.push(row);
-      groups.set(row.type, group);
-    }
-    contents = [...groups].map(([type, group]) => `<details class="inventory-type-group"${term ? ' open' : ''}><summary><span>${escapeHtml(INVENTORY_TYPE_LABELS[type] ?? type)}</span><span>${group.length.toLocaleString()} ${group.length === 1 ? 'entry' : 'entries'}</span></summary><div class="inventory-type-contents">${group.map(renderRow).join('')}</div></details>`).join('');
-  } else {
-    contents = rows.map(renderRow).join('');
-  }
-  inventoryResults.innerHTML = `<div class="inventory-results-summary">${rows.length.toLocaleString()} of ${inventoryResultRows.length.toLocaleString()} entries</div>`
-    + (contents || '<div class="id-picker-empty"><strong>No matching inventory entries</strong><span>Try a broader name, type, or Form ID.</span></div>');
 }
 
 async function copyResultId(id: string): Promise<void> {
@@ -745,22 +624,6 @@ async function copyResultId(id: string): Promise<void> {
     setStatus(`Could not access the clipboard. Select this ID manually: ${id}`, 'error');
   }
 }
-
-inventoryResultsSearch.addEventListener('input', () => {
-  syncSearchClear(inventoryResultsSearch, inventoryResultsSearchClear);
-  renderInventoryResults();
-});
-inventoryResultsSearchClear.addEventListener('click', () => clearSearchInput(inventoryResultsSearch));
-inventoryResultsSearch.addEventListener('click', () => inventoryResultsSearch.select());
-inventoryResultsSort.addEventListener('change', renderInventoryResults);
-inventoryResults.addEventListener('click', (event) => {
-  const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-copy-inventory-id]');
-  if (button?.dataset.copyInventoryId) void copyResultId(button.dataset.copyInventoryId);
-});
-resultsIdActions.addEventListener('click', (event) => {
-  const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-copy-result-id]');
-  if (button?.dataset.copyResultId) void copyResultId(button.dataset.copyResultId);
-});
 
 function requiredElement<T extends Element>(selector: string, kind: { new(): T }): T {
   const element = document.querySelector(selector);
@@ -1066,16 +929,6 @@ function addActivity(execution: PendingExecution, outcome: 'success' | 'error', 
     message,
     execution.item,
   );
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>'"]/g, (character) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    "'": '&#39;',
-    '"': '&quot;',
-  })[character] ?? character);
 }
 
 function currentCommands(): CommandDefinition[] {
@@ -4001,8 +3854,8 @@ commandList.addEventListener('click', (event) => {
   if (questInspectButton?.dataset.questInspect && questInspectButton.dataset.questId && questInspectButton.dataset.questTitle) {
     const mode = questInspectButton.dataset.questInspect === 'history' ? 'history' : 'stage';
     const inspectedQuestId = questInspectButton.dataset.questId;
-    resultsReturnFocus = () => [...commandList.querySelectorAll<HTMLButtonElement>('[data-quest-inspect]')]
-      .find((button) => button.dataset.questId === inspectedQuestId) ?? null;
+    resultsWindow.returnFocusTo(() => [...commandList.querySelectorAll<HTMLButtonElement>('[data-quest-inspect]')]
+      .find((button) => button.dataset.questId === inspectedQuestId) ?? null);
     const questListScrollTop = commandList.querySelector<HTMLElement>('.quest-browser-list')?.scrollTop;
     void inspectQuest(questInspectButton.dataset.questId, questInspectButton.dataset.questTitle, mode, undefined, questListScrollTop);
     return;

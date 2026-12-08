@@ -1,3 +1,4 @@
+import {escapeHtml} from '../src/views/console.command-center/main/html.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {formatDevFeedback,devFeedbackButton,installDevFeedback,devFeedbackResults,devFeedbackExportable} from '../src/views/console.command-center/main/dev-feedback.ts';
@@ -45,8 +46,8 @@ test('five clicks toggle Dev Mode and export uses the persisted report collectio
 
 test('Settings sidebar has no counter and Escape closes a dev report without closing CCC',()=>{
  const source=readFileSync(new URL('../src/views/console.command-center/main/main.ts',import.meta.url),'utf8');
- const functions=[...source.matchAll(/^function (\w+)\b[\s\S]*?^}/gm)].filter(m=>['sidebarCategoryButton','escapeHtml'].includes(m[1])).map(m=>m[0]);
- const context=vm.createContext({});vm.runInContext(stripTypeScriptTypes(functions.join('\n')),context);
+ const functions=[...source.matchAll(/^function (\w+)\b[\s\S]*?^}/gm)].filter(m=>['sidebarCategoryButton'].includes(m[1])).map(m=>m[0]);
+ const context=vm.createContext({escapeHtml});vm.runInContext(stripTypeScriptTypes(functions.join('\n')),context);
  assert.doesNotMatch(context.sidebarCategoryButton('command','Advanced Settings','Advanced Settings',8705,false),/nav-count|8,705/);
  assert.match(context.sidebarCategoryButton('id','ammo','Ammo',66,false),/nav-count/);
  let closed=0;
