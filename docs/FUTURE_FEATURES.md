@@ -27,7 +27,6 @@ These are candidates, not promised release features. The book/note reader, in-CC
 
 ## Known issues to investigate
 
-- The direct CCC keyboard shortcut can require two presses.
 - OSF UI can remain stuck on Loading, especially after repeated teleports.
 - Remaining unsupported command readouts and material cases need live verification; successful dispatch alone is not a verified result.
 

@@ -17,6 +17,9 @@ await cp(resolve(projectRoot, 'src/settings/console.command-center.json'), resol
 await mkdir(resolve(outRoot, 'licenses'), { recursive: true });
 await cp(resolve(projectRoot, 'native/third_party/LICENSE-bcdec.txt'), resolve(outRoot, 'licenses/bcdec.txt'));
 await cp(resolve(projectRoot, 'THIRD_PARTY_NOTICES.md'), resolve(outRoot, 'licenses/THIRD_PARTY_NOTICES.md'));
+// GPL: the license and its exceptions must travel with the binary.
+await cp(resolve(projectRoot, 'LICENSE'), resolve(outRoot, 'licenses/LICENSE.txt'));
+await cp(resolve(projectRoot, 'EXCEPTIONS'), resolve(outRoot, 'licenses/EXCEPTIONS.txt'));
 
 await build({
   define: { __CCC_DIAGNOSTIC_TEST__: JSON.stringify(process.env.CCC_DIAGNOSTIC_TEST === '1') },
