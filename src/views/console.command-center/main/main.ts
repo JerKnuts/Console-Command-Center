@@ -50,7 +50,8 @@ import {
   type PluginLoadOrderReply,
   type IdCatalogEntry,
 } from './id-catalog';
-import { normalizeModCatalogs, type ModCatalogReply, type ModCatalogSummary } from './mod-catalog';
+import type { ModCatalogSummary } from './mod-catalog';
+import { createModScanner } from './mod-scanner';
 
 const previewReady = (window as Window & { __CCC_PREVIEW_READY__?: Promise<void> }).__CCC_PREVIEW_READY__;
 if (previewReady) await previewReady;
@@ -272,12 +273,6 @@ let idCatalogLoadOrderKnown = false;
 let idCatalogLoading: Promise<void> | null = null;
 let officialLoadOrderLoading: Promise<PluginLoadOrderReply | null> | null = null;
 let modCatalogs: ModCatalogSummary[] = [];
-let modCatalogScanAllRunning = false;
-let modCatalogScanAllComplete = false;
-let modCatalogScanCancelRequested = false;
-let modCatalogSummaryScanStartedAt = 0;
-let modCatalogSummaryTimer: number | null = null;
-let modCatalogScanReturnFocus: HTMLElement | null = null;
 let modSearchScope: 'mod' | 'all' = 'mod';
 let modBrowserSort: 'mod' | 'category' = 'mod';
 let modBrowserCategory = '';
@@ -532,6 +527,25 @@ const modScanDetail = requiredElement('#mod-scan-detail', HTMLElement);
 const modScanCount = requiredElement('#mod-scan-count', HTMLElement);
 const modScanElapsed = requiredElement('#mod-scan-elapsed', HTMLElement);
 const modScanCancel = requiredElement('#mod-scan-cancel', HTMLButtonElement);
+const modScanner = createModScanner({
+  overlay: modScanOverlay,
+  detail: modScanDetail,
+  count: modScanCount,
+  elapsed: modScanElapsed,
+  cancelButton: modScanCancel,
+  isBackendReady: () => nativeBackendReady && Boolean(window.osfui?.request),
+  request: <T extends JsonValue>(route: string, payload: JsonValue, options: { timeoutMs: number }) => window.osfui!.request<T>(route, payload, options),
+  knownCatalogCount: () => modCatalogs.length,
+  replaceCatalogs: (catalogs) => {
+    modCatalogs = catalogs;
+    rebuildIdCatalog();
+  },
+  addActivitySummary: (label, category, command, outcome, message) => addActivitySummary(label, category, command, outcome, message),
+  setStatus,
+  describe,
+  renderNavigation,
+  render: () => render(),
+});
 const search = requiredElement('#search', HTMLInputElement);
 const searchClear = requiredElement('#search-clear', HTMLButtonElement);
 const sectionKicker = requiredElement('#section-kicker', HTMLElement);
@@ -732,7 +746,7 @@ function renderNavigation(): void {
     categoryContent = builtInCategories;
   } else if (activeView === 'mod-browser') {
     categoryLabel = 'MOD CATALOGS';
-    const populatedCatalogs = (modCatalogScanAllComplete ? modCatalogs.filter((catalog) => catalog.entries.length > 0) : modCatalogs)
+    const populatedCatalogs = (modScanner.isComplete() ? modCatalogs.filter((catalog) => catalog.entries.length > 0) : modCatalogs)
       .slice()
       .sort((left, right) => {
         const leftCount = left.recordsLoaded ? left.entries.length : left.reportedCount;
@@ -754,7 +768,7 @@ function renderNavigation(): void {
     categoryLabel = modBrowserSort==='category'?'MOD CATEGORIES':'MOD CATALOGS';
     const modState = (modBrowserSort==='category'?categoryButtons:modCategories) || '<div class="sidebar-catalog-note">Select Scan Mods to load this session\'s mod IDs.</div>';
     categoryContent = `<div class="sidebar-mod-actions">
-        <button class="nav-button sidebar-refresh" type="button" data-scan-mod-catalogs ${modCatalogScanAllRunning ? 'disabled' : ''}><span>${modCatalogScanAllRunning ? 'Scanning Mods…' : 'Scan Mods'}</span></button>
+        <button class="nav-button sidebar-refresh" type="button" data-scan-mod-catalogs ${modScanner.isRunning() ? 'disabled' : ''}><span>${modScanner.isRunning() ? 'Scanning Mods…' : 'Scan Mods'}</span></button>
         <div class="sidebar-mod-sort" role="group" aria-label="Mod Browser sorting">
           <button class="nav-button${modBrowserSort==='mod'?' is-active':''}" type="button" data-mod-sort="mod" aria-pressed="${modBrowserSort==='mod'}">Sort by Mod</button>
           <button class="nav-button${modBrowserSort==='category'?' is-active':''}" type="button" data-mod-sort="category" aria-pressed="${modBrowserSort==='category'}">Sort by Category</button>
@@ -892,57 +906,6 @@ function clearForDatasetLoad(): void {
   commandList.innerHTML=`<div class="dataset-loading" role="status">${loadingRingHtml()}<span>Loading records…</span></div>`;
 }
 
-function updateModCatalogSummaryTimer(): void {
-  if (!modCatalogSummaryScanStartedAt) return;
-  const elapsedSeconds = (performance.now() - modCatalogSummaryScanStartedAt) / 1000;
-  modScanElapsed.textContent = `Elapsed ${elapsedSeconds.toFixed(1)}s`;
-}
-
-function beginModCatalogSummaryScan(): void {
-  modCatalogSummaryScanStartedAt = performance.now();
-  modCatalogScanReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  modScanDetail.textContent = 'Reading the active load order and plugin headers.';
-  modScanCount.textContent = modCatalogs.length > 0
-    ? `Checking ${modCatalogs.length.toLocaleString()} known plugins…`
-    : 'Discovering plugins…';
-  updateModCatalogSummaryTimer();
-  modScanCancel.disabled = false;
-  modScanCancel.textContent = 'Cancel Scan';
-  modScanOverlay.hidden = false;
-  if (modCatalogSummaryTimer !== null) window.clearInterval(modCatalogSummaryTimer);
-  modCatalogSummaryTimer = window.setInterval(updateModCatalogSummaryTimer, 100);
-  requestAnimationFrame(() => modScanCancel.focus({ preventScroll: true }));
-}
-
-function setModCatalogSummaryProgress(detail: string, count: string): void {
-  modScanDetail.textContent = detail;
-  modScanCount.textContent = count;
-  updateModCatalogSummaryTimer();
-}
-
-function finishModCatalogSummaryScan(): void {
-  if (modCatalogSummaryTimer !== null) window.clearInterval(modCatalogSummaryTimer);
-  modCatalogSummaryTimer = null;
-  modCatalogSummaryScanStartedAt = 0;
-  modScanOverlay.hidden = true;
-  const returnFocus = modCatalogScanReturnFocus;
-  modCatalogScanReturnFocus = null;
-  if (returnFocus?.isConnected) requestAnimationFrame(() => returnFocus.focus({ preventScroll: true }));
-}
-
-function cancelModCatalogScan(): void {
-  if (!modCatalogScanAllRunning || modCatalogScanCancelRequested) return;
-  modCatalogScanCancelRequested = true;
-  modScanCancel.disabled = true;
-  modScanCancel.textContent = 'Cancelling…';
-  finishModCatalogSummaryScan();
-  setStatus('Cancelling the Mod Browser scan after the current plugin reply. The existing catalog will be kept.', 'normal');
-}
-
-function paintModCatalogSummaryScan(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-}
-
 async function readOfficialPluginLoadOrder(): Promise<PluginLoadOrderReply | null> {
   if (!officialLoadOrderLoading) {
     officialLoadOrderLoading = (async () => {
@@ -995,101 +958,6 @@ function ensureIdCatalogLoaded(): Promise<void> {
 function rebuildIdCatalog(): void {
   idCatalog = [...packagedIdCatalog, ...modCatalogs.flatMap((item) => item.entries)]
     .sort((a, b) => a.label.localeCompare(b.label));
-}
-
-async function requestModCatalogRecords(catalog: ModCatalogSummary, index: number, total: number, action: string, showProgress = true, idsFound = 0): Promise<ModCatalogSummary | null> {
-  const bridge = window.osfui;
-  if (!bridge?.request) return null;
-  if (showProgress) {
-    setModCatalogSummaryProgress(`${action} ${catalog.name}.`, `Mod ${(index + 1).toLocaleString()} / ${total.toLocaleString()} · ${idsFound.toLocaleString()} IDs found`);
-    await paintModCatalogSummaryScan();
-  }
-  try {
-    const reply = await bridge.request<ModCatalogReply>('console.command-center.modCatalogRecords', { plugin: catalog.plugin }, { timeoutMs: 0 });
-    if (!reply.ok || reply.error) throw new Error(reply.error || 'The mod returned an invalid catalog reply.');
-    return normalizeModCatalogs(reply)[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-async function scanModCatalogs(): Promise<void> {
-  if (modCatalogScanAllRunning || !nativeBackendReady || !window.osfui?.request) return;
-  const scanStartedAt = performance.now();
-  const previousScanComplete = modCatalogScanAllComplete;
-  modCatalogScanAllRunning = true;
-  modCatalogScanAllComplete = false;
-  modCatalogScanCancelRequested = false;
-  beginModCatalogSummaryScan();
-  setModCatalogSummaryProgress('Scanning active mods and collecting all supported IDs.', 'This may take a while with a large load order.');
-  renderNavigation();
-  await paintModCatalogSummaryScan();
-  try {
-    const reply = await window.osfui.request<ModCatalogReply>('console.command-center.modCatalogs', {}, { timeoutMs: 0 });
-    if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
-    if (!reply.ok || reply.error) throw new Error(reply.error || 'The mod scan reply was not valid.');
-    const discoveredCatalogs = normalizeModCatalogs(reply);
-    if (discoveredCatalogs.length === 0 && (reply.loadOrderEntries ?? reply.scannedPlugins ?? 0) > 0) {
-      throw new Error('The scan found a load order but returned no usable mod plugins. The existing catalog was kept.');
-    }
-    const scannedCatalogs: ModCatalogSummary[] = [];
-    let scannedIdTotal = 0;
-    let failed = 0;
-    for (let index = 0; index < discoveredCatalogs.length; ++index) {
-      if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
-      const loaded = await requestModCatalogRecords(discoveredCatalogs[index], index, discoveredCatalogs.length, 'Scanning IDs from', true, scannedIdTotal);
-      if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
-      if (loaded) {
-        scannedCatalogs.push(loaded);
-        scannedIdTotal += loaded.entries.length;
-      }
-      else ++failed;
-    }
-    if (discoveredCatalogs.length > 0 && scannedCatalogs.length === 0) {
-      throw new Error('No mod catalog replies could be loaded. The existing catalog was kept.');
-    }
-    setModCatalogSummaryProgress('Finishing the Mod Browser catalog.', `Mod ${discoveredCatalogs.length.toLocaleString()} / ${discoveredCatalogs.length.toLocaleString()} · ${scannedIdTotal.toLocaleString()} IDs found`);
-    await paintModCatalogSummaryScan();
-    if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
-    modCatalogs = scannedCatalogs;
-    rebuildIdCatalog();
-    modCatalogs.sort((left, right) => right.entries.length - left.entries.length || left.name.localeCompare(right.name));
-    modCatalogScanAllComplete = true;
-    const total = modCatalogs.reduce((sum, catalog) => sum + catalog.entries.length, 0);
-    const empty = modCatalogs.filter((catalog) => catalog.entries.length === 0).length;
-    const elapsedMs = performance.now() - scanStartedAt;
-    const details = [
-      'Mod Browser scan completed.',
-      `Active load-order entries: ${(reply.loadOrderEntries ?? discoveredCatalogs.length).toLocaleString()}`,
-      `Mod plugins discovered: ${discoveredCatalogs.length.toLocaleString()}`,
-      `Mod catalogs loaded: ${scannedCatalogs.length.toLocaleString()}`,
-      `Supported IDs found: ${total.toLocaleString()}`,
-      `Mods with no supported IDs: ${empty.toLocaleString()}`,
-      `Mods that could not be read: ${failed.toLocaleString()}`,
-      `Plugin files opened: ${(reply.pluginFilesOpened ?? discoveredCatalogs.length).toLocaleString()}`,
-      `Plugin files missing: ${(reply.pluginFilesMissing ?? 0).toLocaleString()}`,
-      `Elapsed: ${(elapsedMs / 1000).toFixed(1)} seconds`,
-    ].join('\n');
-    addActivitySummary('Mod Browser Scan', 'Mod Browser', 'Scan Mods', 'success', `Result: ${details}`);
-    setStatus(`Scanned ${discoveredCatalogs.length.toLocaleString()} mods and loaded ${total.toLocaleString()} IDs for this session. ${empty.toLocaleString()} mods with no supported IDs are hidden${failed ? `; ${failed.toLocaleString()} mods could not be read` : ''}.`, failed ? 'normal' : 'success');
-  } catch (error) {
-    const elapsedSeconds = ((performance.now() - scanStartedAt) / 1000).toFixed(1);
-    if (modCatalogScanCancelRequested) {
-      modCatalogScanAllComplete = previousScanComplete;
-      const message = `Mod Browser scan cancelled by the user. The existing catalog was kept.\nElapsed: ${elapsedSeconds} seconds`;
-      addActivitySummary('Mod Browser Scan', 'Mod Browser', 'Scan Mods', 'success', `Result: ${message}`);
-      setStatus('Mod Browser scan cancelled. The existing catalog was kept.', 'normal');
-    } else {
-      const message = `Mods could not be scanned: ${describe(error)}`;
-      addActivitySummary('Mod Browser Scan', 'Mod Browser', 'Scan Mods', 'error', `${message}\nElapsed: ${elapsedSeconds} seconds`);
-      setStatus(message, 'error');
-    }
-  } finally {
-    finishModCatalogSummaryScan();
-    modCatalogScanAllRunning = false;
-    modCatalogScanCancelRequested = false;
-    render();
-  }
 }
 
 function ensureEngineCommandLibraryLoaded(): Promise<void> {
@@ -2619,7 +2487,7 @@ function switchView(view: string): void {
   if (view === 'custom') batchCommander.open();
 }
 
-modScanCancel.addEventListener('click', cancelModCatalogScan);
+modScanCancel.addEventListener('click', modScanner.cancel);
 
 navigation.addEventListener('click', async (event) => {
   const sampleButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-included-batch]');
@@ -2643,7 +2511,7 @@ navigation.addEventListener('click', async (event) => {
   const scanCatalogs = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-scan-mod-catalogs]');
   if (scanCatalogs) {
     openModCategories.clear();
-    void scanModCatalogs();
+    void modScanner.scan();
     return;
   }
   const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-view]');
@@ -3117,7 +2985,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     const openCaution = commandList.querySelector<HTMLElement>('.caution-wrap.is-open');
     if (!modScanOverlay.hidden) {
-      cancelModCatalogScan();
+      modScanner.cancel();
     } else if (!helpBackdrop.hidden) {
       closeHelp();
     } else if (!welcomeBackdrop.hidden) {

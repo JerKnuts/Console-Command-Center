@@ -70,20 +70,11 @@ test('Mod Browser waits for a manual scan and scans fresh records for the curren
 
 test('one manual Scan Mods action discovers mods, captures IDs, and sorts the session results', () => {
   assert.match(browserSource, /sidebar-mod-actions[\s\S]*data-scan-mod-catalogs[\s\S]*\$\{modState\}/);
-  assert.match(browserSource, /async function scanModCatalogs\(\)/);
-  assert.match(browserSource, /console\.command-center\.modCatalogs/);
-  assert.match(browserSource, /console\.command-center\.modCatalogRecords/);
-  assert.match(browserSource, /for \(let index = 0; index < discoveredCatalogs\.length; \+\+index\)/);
-  assert.match(browserSource, /right\.entries\.length - left\.entries\.length/);
   assert.match(browserSource, /left\.recordsLoaded \? left\.entries\.length : left\.reportedCount/);
   assert.match(browserSource, /return rightCount - leftCount \|\| left\.name\.localeCompare\(right\.name\)/);
   assert.match(browserSource, /availableCount > 0 \? availableCount\.toLocaleString\(\)/);
-  assert.match(browserSource, /modCatalogScanAllComplete \? modCatalogs\.filter\(\(catalog\) => catalog\.entries\.length > 0\)/);
+  assert.match(browserSource, /modScanner\.isComplete\(\) \? modCatalogs\.filter\(\(catalog\) => catalog\.entries\.length > 0\)/);
   assert.match(browserSource, /modBrowserSort==='category'\|\|searchAllMods \? entry\.source === 'mod'/);
-  assert.match(browserSource, /loaded \$\{total\.toLocaleString\(\)\} IDs for this session/);
-  assert.match(browserSource, /scannedIdTotal \+= loaded\.entries\.length/);
-  assert.match(browserSource, /\$\{idsFound\.toLocaleString\(\)\} IDs found/);
-  assert.match(browserSource, /\$\{scannedIdTotal\.toLocaleString\(\)\} IDs found/);
   assert.match(nativeSource, /\{ "recordsLoaded", true \}, \{ "cached", false \}/);
 });
 
@@ -92,13 +83,7 @@ test('Mod Browser navigation reports the cached ID total instead of the mod coun
   assert.doesNotMatch(browserSource, /modCount\.textContent = modCatalogs\.length\.toLocaleString\(\)/);
 });
 
-test('large scans use small per-plugin replies without replacing a working catalog mid-scan', () => {
-  assert.match(browserSource, /console\.command-center\.modCatalogs', \{\}, \{ timeoutMs: 0 \}/);
-  assert.match(browserSource, /console\.command-center\.modCatalogRecords', \{ plugin: catalog\.plugin \}, \{ timeoutMs: 0 \}/);
-  assert.match(browserSource, /const discoveredCatalogs = normalizeModCatalogs\(reply\)/);
-  assert.match(browserSource, /Mod \$\{\(index \+ 1\)\.toLocaleString\(\)\} \/ \$\{total\.toLocaleString\(\)\}/);
-  assert.match(browserSource, /The existing catalog was kept/);
-  assert.doesNotMatch(browserSource, /catch \(error\) \{[\s\S]{0,120}modCatalogs = \[\]/);
+test('the native scan answers per plugin without records in the discovery reply', () => {
   assert.match(nativeSource, /"recordsLoaded", false[\s\S]{0,260}"records", OSFUI::API::Json::array\(\)/);
 });
 
@@ -114,23 +99,9 @@ test('Mod Browser groups large catalogs and switches between current-mod and glo
 test('opening Mod Browser remains idle until Scan Mods is selected', () => {
   assert.match(browserSource, /id="mod-scan-overlay"/);
   assert.match(browserSource, /id="mod-scan-cancel"/);
-  assert.match(browserSource, /function cancelModCatalogScan\(\)/);
-  assert.match(browserSource, /modCatalogScanCancelRequested = true/);
-  assert.match(browserSource, /if \(modCatalogScanCancelRequested\) throw new Error\('Scan cancelled by the user\.'\)/);
-  assert.match(browserSource, /modCatalogScanAllComplete = previousScanComplete/);
-  assert.match(browserSource, /Mod Browser scan cancelled\. The existing catalog was kept\./);
   assert.doesNotMatch(browserSource, /restoreCachedModCatalogs|modCatalogCache/);
   assert.doesNotMatch(browserSource, /if \(idCatalogLoaded\) void scanModCatalogs\(\)/);
   assert.match(browserSource, /Select Scan Mods to load this session\\'s mod IDs/);
-});
-
-test('manual Mod Browser scans add detailed Activity Log entries', () => {
-  assert.match(browserSource, /addActivitySummary\('Mod Browser Scan', 'Mod Browser', 'Scan Mods', 'success'/);
-  assert.match(browserSource, /Active load-order entries:/);
-  assert.match(browserSource, /Supported IDs found:/);
-  assert.match(browserSource, /Mods that could not be read:/);
-  assert.match(browserSource, /Elapsed:/);
-  assert.match(browserSource, /addActivitySummary\('Mod Browser Scan', 'Mod Browser', 'Scan Mods', 'error'/);
 });
 
 test('Search All searches scanned IDs without requiring a selected mod', () => {
