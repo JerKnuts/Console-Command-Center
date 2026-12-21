@@ -125,8 +125,7 @@ type PingReply = {
   runtime?: string;
   testedRuntime?: string;
   runtimeSupported?: boolean;
-  runtimeUntestedAllowed?: boolean;
-  overrideFile?: string;
+  runtimeTested?: boolean;
 };
 
 type ExecuteReply = {
@@ -2795,17 +2794,6 @@ async function connectNativeBackend(): Promise<boolean> {
     const reply = await window.osfui.request<PingReply>('console.command-center.ping', {}, { timeoutMs: 10000 });
     if (!reply?.ok) throw new Error('Native backend returned an unsuccessful ping');
     footerStarfieldVersion.textContent = reply.runtime ?? 'UNKNOWN';
-    if (reply.runtimeSupported === false) {
-      nativeBackendReady = false;
-      footerNativeStatus.textContent = 'DISABLED';
-      setStatus(
-        `CCC ${reply.build ?? ''} was built for Starfield ${reply.testedRuntime ?? '1.16.244'}, but ${reply.runtime ?? 'another version'} is running, so commands that need the plugin are switched off. ` +
-          `Look for a newer CCC. To try it anyway at your own risk, create an empty file named "Allow Untested Game Version.txt" in Documents\\My Games\\Starfield\\Console Command Center, then restart the game.`,
-        'error',
-      );
-      render();
-      return true; // An unsupported runtime must not be retried as a transient failure.
-    }
     nativeBackendReady = true;
     if (!wasReady) {
       officialLoadOrderLoading = null;
@@ -2817,8 +2805,16 @@ async function connectNativeBackend(): Promise<boolean> {
     }
     void batchCommander.importAutoRunReports();
     void startUserDataMirror();
-    footerNativeStatus.textContent = reply.runtimeUntestedAllowed ? 'READY (UNTESTED GAME VERSION)' : 'READY';
-    setStatus(`${reply.backend}${reply.build ? ` ${reply.build}` : ''} connected.`, 'success');
+    footerNativeStatus.textContent = reply.runtimeTested === false ? 'READY (UNTESTED GAME VERSION)' : 'READY';
+    if (reply.runtimeTested === false) {
+      setStatus(
+        `CCC ${reply.build ?? ''} was built for Starfield ${reply.testedRuntime ?? '1.16.244'} and ${reply.runtime ?? 'this version'} is running. ` +
+          'Most things should work; if a feature misbehaves, please report it and look for an updated CCC.',
+        'normal',
+      );
+    } else {
+      setStatus(`${reply.backend}${reply.build ? ` ${reply.build}` : ''} connected.`, 'success');
+    }
   } catch (error) {
     nativeBackendReady = false;
     footerNativeStatus.textContent = 'NOT CONNECTED';

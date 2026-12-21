@@ -242,7 +242,7 @@ test('Activity Log uses a compact header and reports native runtime state in the
   assert.doesNotMatch(source, /SESSION EXECUTIONS|LAST COMMAND|SAVED ENTRIES/);
   assert.doesNotMatch(source, /activity-stats|activity-stat/);
   assert.match(source, /id="footer-native-status">CHECKING/);
-  assert.match(source, /footerNativeStatus\.textContent = reply\.runtimeUntestedAllowed \? 'READY \(UNTESTED GAME VERSION\)' : 'READY'/);
+  assert.match(source, /footerNativeStatus\.textContent = reply\.runtimeTested === false \? 'READY \(UNTESTED GAME VERSION\)' : 'READY'/);
   assert.match(source, /resultCount\.textContent = 'Command history'/);
 });
 

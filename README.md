@@ -10,7 +10,7 @@ Small item previews show packaged artwork immediately, then refresh from current
 
 ## Requirements
 
-- Starfield runtime **1.16.244**
+- Starfield runtime **1.16.244** (tested). Newer versions are allowed to run; features may degrade until CCC is updated.
 - [Starfield Script Extender (SFSE)](https://sfse.silverlock.org/), matching that runtime
 - Address Library for SFSE Plugins
 - OSF UI **2.0.0 or newer**

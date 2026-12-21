@@ -58,20 +58,17 @@ namespace
     constexpr std::size_t kMaxCommandLength = 1024;
     constexpr REL::Version kTestedRuntime{ 1, 16, 244, 0 };
     REL::Version g_runtimeVersion{};
-    // A player can opt in to running on a game version CCC was not built for by
-    // creating "Allow Untested Game Version.txt" next to the saved-settings file.
-    // Features that read game memory still check themselves and refuse if the
-    // game's layout has changed, but this is unsupported and may crash.
-    bool g_allowUntestedRuntime{ false };
-
     bool IsTestedRuntime() noexcept
     {
         return g_runtimeVersion == kTestedRuntime;
     }
 
+    // CCC runs on every game version. Features that read game memory verify
+    // their own addresses and refuse safely if the game has changed, so a game
+    // update degrades individual features instead of switching the mod off.
     bool IsRuntimeSupported() noexcept
     {
-        return IsTestedRuntime() || g_allowUntestedRuntime;
+        return true;
     }
 
     std::string LowerASCII(std::string value)
@@ -1088,8 +1085,7 @@ namespace
             { "runtime", g_runtimeVersion.string() },
             { "testedRuntime", kTestedRuntime.string() },
             { "runtimeSupported", IsRuntimeSupported() },
-            { "runtimeUntestedAllowed", !IsTestedRuntime() && g_allowUntestedRuntime },
-            { "overrideFile", "Documents\\My Games\\Starfield\\Console Command Center\\Allow Untested Game Version.txt" }
+            { "runtimeTested", IsTestedRuntime() }
         });
     }
 
@@ -1442,15 +1438,8 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* sfse)
     g_runtimeVersion = sfse->RuntimeVersion();
     SFSE::Init(sfse);
     if (!IsTestedRuntime()) {
-        try {
-            std::error_code overrideError;
-            g_allowUntestedRuntime = std::filesystem::exists(
-                CCC::CommandBatches::UserDirectory().parent_path() / L"Allow Untested Game Version.txt", overrideError);
-        } catch (...) {
-            g_allowUntestedRuntime = false;
-        }
-        REX::WARN("CCC was tested on {} but {} is running; untested-version override is {}", kTestedRuntime.string(),
-            g_runtimeVersion.string(), g_allowUntestedRuntime ? "ON" : "off");
+        REX::WARN("CCC was tested on {} but {} is running; some features may not work until CCC is updated", kTestedRuntime.string(),
+            g_runtimeVersion.string());
     }
     REX::INFO("CCC diagnostics ready: native={}, runtime={}; UI errors and item-owner lookups are logged automatically", kBuildId, g_runtimeVersion.string());
 

@@ -16,7 +16,7 @@ Record layouts were checked against local CommonLibSF headers and the primary xE
 https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsSF1.pas
 https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsCommon.pas
 
-The native endpoint is registered only for the supported runtime (1.16.244.0) and accepts requests only from CCC's view. Live engine stat extraction still needs in-game verification for this build; native file-reader and browser checks cannot establish that every mod supplies complete descriptions or matching inventory values.
+The native endpoint is registered on every runtime (tested on 1.16.244.0) and accepts requests only from CCC's view. Live engine stat extraction still needs in-game verification for this build; native file-reader and browser checks cannot establish that every mod supplies complete descriptions or matching inventory values.
 
 Advanced Options shows technical record types, categories, plugin filenames, original names, Form/Local/Editor IDs. Ordinary browsing keeps useful descriptions, stats, requirements and actions. Quest details follow the same rule for categories and IDs. Without the live backend, the overview explains that game records are available in-game.
 
