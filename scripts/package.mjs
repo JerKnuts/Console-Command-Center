@@ -25,3 +25,4 @@ await run(process.execPath, [resolve(projectRoot, 'native/build.mjs')]);
 await run(process.execPath, [resolve(projectRoot, 'scripts/build-ui.mjs')]);
 await run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', resolve(projectRoot, 'scripts/package-mod.ps1')]);
 await run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', resolve(projectRoot, 'scripts/package-release.ps1')]);
+await run(process.execPath, [resolve(projectRoot, 'scripts/check-package.mjs')]);

@@ -1,0 +1,16 @@
+# Generated catalogs and data
+src/views/console.command-center/main/*-data.ts
+src/views/console.command-center/main/engine-command-library.ts
+src/views/console.command-center/main/reviewed-*.ts
+src/views/console.command-center/main/mod-display-names.ts
+src/views/console.command-center/main/*.json
+tests/fixtures/
+node_modules/
+dist/
+build/
+mod/
+artifacts/
+native/third_party/
+native/lib/
+package-lock.json
+*.md

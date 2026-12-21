@@ -55,6 +55,8 @@ jobs:
       - run: npm run test:native
       - name: Build plugin and UI
         run: npm run build
+      - name: Check what would ship
+        run: npm run check:package
       - uses: actions/upload-artifact@v7
         with:
           name: ConsoleCommandCenter-dll
