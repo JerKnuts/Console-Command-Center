@@ -2,7 +2,7 @@
 
 Console Command Center turns Starfield console commands into a searchable in-game menu for mouse, keyboard, and controller. It provides command inputs, ID selection, quest tools, mod scanning, editable command batches, read-only Results popups, item previews, and book/slate playback.
 
-**Current release: v1.4.21.** Fix the keyboard shortcut needing two presses, the controller getting stuck on collapsed groups, and Choose Quest hiding quests. See the [changelog](CHANGELOG.md) and [release validation](RELEASE_VALIDATION.md).
+**Current release: v1.4.22.** Saved settings are also kept in a file so they survive an OSF UI browser-data reset, and CCC no longer switches itself off when Starfield updates.
 
 Translation authors can use the [JSON/CSV translator guide](docs/TRANSLATION_GUIDE.md). CCC uses a web interface; SWF editing is not required. Translation packs are optional and fall back to English.
 

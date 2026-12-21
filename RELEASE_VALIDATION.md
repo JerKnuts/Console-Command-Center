@@ -1,5 +1,10 @@
 # Release validation
 
+## 1.4.22
+
+- All 454 JavaScript regression tests, 10 native test targets, UI TypeScript/OSF compatibility checks, the formatter check and the package-contents check pass in CI.
+- The saved-settings file copy, restore and the removal of the game-version lock are verified by automated tests only. They have not yet been confirmed in game.
+
 ## 1.4.21
 
 - All 404 JavaScript regression tests, 9 native test targets and UI TypeScript/OSF compatibility checks pass.

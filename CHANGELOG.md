@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.22
 
 - **Saved settings:** Favorites, recent commands and preferences are also copied to `Documents\My Games\Starfield\Console Command Center\User Data.json` (with a `.bak` of the last good copy). If OSF UI's browser data is ever cleared, CCC restores what is missing from that file. Existing settings are never overwritten.
 - **Game updates:** CCC no longer switches itself off when Starfield updates. It keeps running; features that read game memory check their own addresses and decline safely if the game has changed. On a version CCC was not built for, the footer says "READY (UNTESTED GAME VERSION)" and a notice explains.
