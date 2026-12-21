@@ -13,12 +13,27 @@ test('controller spatial navigation rejects controls behind the requested direct
 test('controller skips controls inside closed groups but keeps their headings', () => {
   // Just enough of an element tree for closest/contains/parentElement.
   const node = (parentElement, tag = 'div', open = false) => ({
-    tag, open, parentElement, children: [],
-    closest() { for (let item = this; item; item = item.parentElement) if (item.tag === 'details' && !item.open) return item; return null; },
-    contains(other) { for (let item = other; item; item = item.parentElement) if (item === this) return true; return false; },
-    querySelector() { return this.children.find((child) => child.tag === 'summary') ?? null; },
+    tag,
+    open,
+    parentElement,
+    children: [],
+    closest() {
+      for (let item = this; item; item = item.parentElement) if (item.tag === 'details' && !item.open) return item;
+      return null;
+    },
+    contains(other) {
+      for (let item = other; item; item = item.parentElement) if (item === this) return true;
+      return false;
+    },
+    querySelector() {
+      return this.children.find((child) => child.tag === 'summary') ?? null;
+    },
   });
-  const add = (parent, tag, open) => { const child = node(parent, tag, open); parent.children.push(child); return child; };
+  const add = (parent, tag, open) => {
+    const child = node(parent, tag, open);
+    parent.children.push(child);
+    return child;
+  };
   const list = node(null);
   const closed = add(list, 'details');
   const heading = add(closed, 'summary');
@@ -61,7 +76,10 @@ test('controller enters selected quest details and B returns to its title row', 
 
 test('controller page cycling returns category-driven pages to their first category', () => {
   assert.match(controllerSource, /function firstCategoryButton\(\)/);
-  assert.match(controllerSource, /const categoryDriven = view === 'commands' \|\| view === 'id-browser' \|\| view === 'mod-browser' \|\| view === 'quest-browser'/);
+  assert.match(
+    controllerSource,
+    /const categoryDriven = view === 'commands' \|\| view === 'id-browser' \|\| view === 'mod-browser' \|\| view === 'quest-browser'/,
+  );
   assert.match(controllerSource, /:not\(\[data-scan-mod-catalogs\]\)/);
   assert.match(controllerSource, /focusElement\(utilityViewTarget\(view\)\)/);
   assert.doesNotMatch(controllerSource, /if \(direction === 'right'\) focusElement\(commandAreaTarget\(\)\)/);

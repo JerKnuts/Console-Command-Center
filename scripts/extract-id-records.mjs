@@ -10,10 +10,30 @@ const allowEditorNames = argumentsList.includes('--allow-editor-names');
 const outputPath = argumentsList.find((argument) => argument.startsWith('--output='))?.slice('--output='.length);
 if (!esmPath) throw new Error('Pass the path to a Bethesda ESM file.');
 
-const INCLUDED_TYPES = new Set(['WEAP', 'ARMO', 'AMMO', 'ALCH', 'MISC', 'BOOK', 'OMOD', 'FACT', 'NPC_', 'WTHR', 'CELL', 'LCTN', 'FURN', 'GBFM', 'PERK', 'SPEL', 'QUST']);
+const INCLUDED_TYPES = new Set([
+  'WEAP',
+  'ARMO',
+  'AMMO',
+  'ALCH',
+  'MISC',
+  'BOOK',
+  'OMOD',
+  'FACT',
+  'NPC_',
+  'WTHR',
+  'CELL',
+  'LCTN',
+  'FURN',
+  'GBFM',
+  'PERK',
+  'SPEL',
+  'QUST',
+]);
 const REQUIRE_LOCALIZED_NAME = new Set(['WEAP', 'ARMO', 'AMMO', 'ALCH', 'MISC', 'BOOK', 'NPC_']);
 
-function signature(buffer, offset = 0) { return buffer.toString('ascii', offset, offset + 4); }
+function signature(buffer, offset = 0) {
+  return buffer.toString('ascii', offset, offset + 4);
+}
 const bethesdaTextDecoder = new TextDecoder('windows-1252');
 function zString(data) {
   const end = data.indexOf(0);
@@ -87,7 +107,10 @@ async function readEnglishLocalization(ba2Path) {
     for (const record of records) {
       const size = nameTable.readUInt16LE(nameOffset);
       nameOffset += 2;
-      record.name = nameTable.subarray(nameOffset, nameOffset + size).toString('utf8').replaceAll('\\', '/');
+      record.name = nameTable
+        .subarray(nameOffset, nameOffset + size)
+        .toString('utf8')
+        .replaceAll('\\', '/');
       nameOffset += size;
     }
     const values = new Map();
@@ -95,7 +118,10 @@ async function readEnglishLocalization(ba2Path) {
     // table. DLSTRINGS and ILSTRINGS reuse numeric keys for dialogue and
     // interface text, so merging them can replace an item's name with an
     // unrelated subtitle.
-    const expectedTable = basename(esmPath).replace(/\.esm$/i, '').toLowerCase() + '_en.strings';
+    const expectedTable =
+      basename(esmPath)
+        .replace(/\.esm$/i, '')
+        .toLowerCase() + '_en.strings';
     for (const record of records.filter((entry) => entry.name.toLowerCase().split('/').pop() === expectedTable)) {
       const stored = Buffer.alloc(record.packedSize || record.unpackedSize);
       await archive.read(stored, 0, stored.length, record.dataOffset);
@@ -119,7 +145,9 @@ try {
   const dataStart = 24 + header.readUInt32LE(4);
   const headerData = Buffer.alloc(header.readUInt32LE(4));
   await file.read(headerData, 0, headerData.length, 24);
-  const masters = subrecords(headerData).filter(field => field.type === 'MAST').map(field => zString(field.data));
+  const masters = subrecords(headerData)
+    .filter((field) => field.type === 'MAST')
+    .map((field) => zString(field.data));
   const owners = [...masters, basename(esmPath)];
 
   async function scan(start, end) {

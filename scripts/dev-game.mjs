@@ -26,7 +26,7 @@ function run(command, args) {
   return new Promise((fulfill, reject) => {
     const child = spawn(command, args, { cwd: projectRoot, stdio: 'inherit' });
     child.once('error', reject);
-    child.once('exit', (code) => code === 0 ? fulfill() : reject(new Error(`${command} exited with code ${code ?? 'unknown'}`)));
+    child.once('exit', (code) => (code === 0 ? fulfill() : reject(new Error(`${command} exited with code ${code ?? 'unknown'}`))));
   });
 }
 
@@ -81,11 +81,18 @@ function isLocked(error) {
 
 async function enableAuthorMode() {
   await mkdir(dirname(authorModeMarker), { recursive: true });
-  await writeFile(authorModeMarker, `${JSON.stringify({
-    enabled: true,
-    expiresAt: Math.floor(Date.now() / 1000) + (12 * 60 * 60),
-    source: 'console-command-center dev:game',
-  }, null, 2)}\n`);
+  await writeFile(
+    authorModeMarker,
+    `${JSON.stringify(
+      {
+        enabled: true,
+        expiresAt: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
+        source: 'console-command-center dev:game',
+      },
+      null,
+      2,
+    )}\n`,
+  );
 }
 
 async function buildAndDeploy() {
@@ -101,7 +108,9 @@ async function buildAndDeploy() {
     } catch (error) {
       if (!isLocked(error)) throw error;
       await mirrorTree(distView, externalView);
-      console.warn(`[ccc] Starfield has the DLL locked; updated the UI in ${externalModRoot}. Restart dev:game after closing Starfield to replace the DLL.`);
+      console.warn(
+        `[ccc] Starfield has the DLL locked; updated the UI in ${externalModRoot}. Restart dev:game after closing Starfield to replace the DLL.`,
+      );
     }
     fullDeploy = false;
   } else {
@@ -153,7 +162,9 @@ watcher.on('error', (error) => console.error(`[ccc] File watcher stopped: ${erro
 function shutdown(signal) {
   clearTimeout(timer);
   watcher.close();
-  try { rmSync(authorModeMarker, { force: true }); } catch {}
+  try {
+    rmSync(authorModeMarker, { force: true });
+  } catch {}
   if (!preview.killed) preview.kill(signal);
 }
 
@@ -167,6 +178,8 @@ process.once('SIGTERM', () => {
 });
 preview.once('exit', (code) => {
   watcher.close();
-  try { rmSync(authorModeMarker, { force: true }); } catch {}
+  try {
+    rmSync(authorModeMarker, { force: true });
+  } catch {}
   process.exit(code ?? 0);
 });

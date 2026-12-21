@@ -9,11 +9,24 @@ import { uiPreferences } from './ui-preferences.ts';
 
 // A local Dev Mode mark wins over the packaged review findings.
 export function isReferenceOnly(entry: IdCatalogEntry): boolean {
-  return devFeedbackIdReference(entry) ?? Boolean(entry.referenceOnly || reviewedReferenceNote(entry) || ammoReferenceNote(entry) || armorReferenceNote(entry));
+  return (
+    devFeedbackIdReference(entry) ??
+    Boolean(entry.referenceOnly || reviewedReferenceNote(entry) || ammoReferenceNote(entry) || armorReferenceNote(entry))
+  );
 }
 
 export function idTestedClass(entry: IdCatalogEntry): string {
-  return devFeedbackTestedClass({ kind: 'ID', name: entry.label, id: entry.value, localId: entry.localFormId, source: entry.plugin ?? entry.source, referenceOnly: isReferenceOnly(entry) }, reviewedWasTested(entry) || Boolean(ammoReferenceNote(entry) || armorReferenceNote(entry)));
+  return devFeedbackTestedClass(
+    {
+      kind: 'ID',
+      name: entry.label,
+      id: entry.value,
+      localId: entry.localFormId,
+      source: entry.plugin ?? entry.source,
+      referenceOnly: isReferenceOnly(entry),
+    },
+    reviewedWasTested(entry) || Boolean(ammoReferenceNote(entry) || armorReferenceNote(entry)),
+  );
 }
 
 export function idBrowserAction(entry: IdCatalogEntry): 'additem' | 'addperk' | 'addspell' | 'spawn' | 'forceweather' | 'teleport' | null {
@@ -66,7 +79,8 @@ export function idQuickAction(entry: IdCatalogEntry, quantity = 1): { command: s
     command = `fw ${entry.value}`;
     title = `Change Weather to ${entry.label}`;
     description = `Immediately force the selected weather record.`;
-    warning = 'Weather records are location-dependent. The selected weather may look wrong or be overridden by the current location, climate, or scripts.';
+    warning =
+      'Weather records are location-dependent. The selected weather may look wrong or be overridden by the current location, climate, or scripts.';
     risk = 'caution';
   } else if (action === 'teleport') {
     const cellEditorId = entry.editorId ?? entry.keywords?.[0];
@@ -74,35 +88,47 @@ export function idQuickAction(entry: IdCatalogEntry, quantity = 1): { command: s
     command = `coc ${cellEditorId}`;
     title = `Teleport to ${entry.label}`;
     description = `Teleport directly to the selected cell.`;
-    warning = entry.referenceOnly || reviewedReferenceNote(entry)
-      ? 'This is a reference-only or unverified cell offered for exploration. It may be empty, have no usable arrival point, or fail to teleport. Make a manual save first.'
-      : 'An unsuitable cell can place you in test areas, unloaded spaces, or locations with broken progression context. Save first.';
+    warning =
+      entry.referenceOnly || reviewedReferenceNote(entry)
+        ? 'This is a reference-only or unverified cell offered for exploration. It may be empty, have no usable arrival point, or fail to teleport. Make a manual save first.'
+        : 'An unsuitable cell can place you in test areas, unloaded spaces, or locations with broken progression context. Save first.';
     risk = 'danger';
   } else {
     command = `player.placeatme ${entry.value} 1`;
     title = `Spawn ${entry.label}`;
     description = `Spawn one instance of the selected base record.`;
-    warning = entry.category === 'Workshop / Outpost Objects'
-      ? 'Places one object at the player. Leave room for it and make a manual save first. This does not register it with an outpost, create a build-menu entry, or connect power and storage.'
-      : entry.category === 'Vehicles'
-      ? 'EXPERIMENTAL: PlaceAtMe can create a physical vehicle without registering ownership, deployment, storage, or normal ship linkage. It may be unusable or persist incorrectly. Test only outdoors on a disposable save.'
-      : entry.type.toUpperCase() === 'GBFM'
-        ? 'EXPERIMENTAL: PlaceAtMe can spawn a ship directly on the player or partly underground, leaving its boarding ramp inaccessible. Make a disposable save, enable no-clip if needed, and test only in a large open area.'
-        : 'Spawning base records can create duplicate NPCs or objects and may destabilize scripted content. Use a disposable save.';
+    warning =
+      entry.category === 'Workshop / Outpost Objects'
+        ? 'Places one object at the player. Leave room for it and make a manual save first. This does not register it with an outpost, create a build-menu entry, or connect power and storage.'
+        : entry.category === 'Vehicles'
+          ? 'EXPERIMENTAL: PlaceAtMe can create a physical vehicle without registering ownership, deployment, storage, or normal ship linkage. It may be unusable or persist incorrectly. Test only outdoors on a disposable save.'
+          : entry.type.toUpperCase() === 'GBFM'
+            ? 'EXPERIMENTAL: PlaceAtMe can spawn a ship directly on the player or partly underground, leaving its boarding ramp inaccessible. Make a disposable save, enable no-clip if needed, and test only in a large open area.'
+            : 'Spawning base records can create duplicate NPCs or objects and may destabilize scripted content. Use a disposable save.';
     risk = entry.category === 'Workshop / Outpost Objects' ? 'caution' : 'danger';
   }
 
   const definition: CommandDefinition = {
     id: `id-browser-${action}-${entry.value.toLowerCase()}`,
     title,
-    category: action === 'addperk' || action === 'addspell' ? 'Skills' : action === 'spawn' ? 'Targets' : action === 'forceweather' || action === 'teleport' ? 'World' : 'Inventory',
+    category:
+      action === 'addperk' || action === 'addspell'
+        ? 'Skills'
+        : action === 'spawn'
+          ? 'Targets'
+          : action === 'forceweather' || action === 'teleport'
+            ? 'World'
+            : 'Inventory',
     description,
     command,
     warning,
     risk,
     closeBeforeExecute: action === 'teleport',
     verifyInGame: action === 'teleport',
-    testStatus: action === 'forceweather' || (action === 'teleport' && !entry.referenceOnly && !reviewedReferenceNote(entry)) ? 'verified' : 'untested',
+    testStatus:
+      action === 'forceweather' || (action === 'teleport' && !entry.referenceOnly && !reviewedReferenceNote(entry))
+        ? 'verified'
+        : 'untested',
   };
   return { command, definition };
 }

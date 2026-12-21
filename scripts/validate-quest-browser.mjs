@@ -15,7 +15,12 @@ const expectedBySource = new Map();
 const entryPattern = /"questId":\s*"([0-9A-Fa-f]{1,8})"[\s\S]*?"stages":\s*\[([^\]]*)\][\s\S]*?"source":\s*"([^"]+)"/g;
 for (const match of source.matchAll(entryPattern)) {
   const id = Number.parseInt(match[1], 16);
-  const stages = match[2].split(',').map((value) => value.trim()).filter(Boolean).map(Number).filter(Number.isInteger);
+  const stages = match[2]
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map(Number)
+    .filter(Number.isInteger);
   const expected = expectedBySource.get(match[3]) ?? new Map();
   expected.set(id, new Set(stages));
   expectedBySource.set(match[3], expected);
@@ -118,7 +123,10 @@ if (expectedBySource.has('Shattered Space')) {
   results.push(await validateMaster('Shattered Space', shatteredSpaceEsmPath, expectedBySource.get('Shattered Space')));
 }
 
-for (const [label, path] of [['Free Lanes', freeLanesEsmPath], ['Terran Armada', terranArmadaEsmPath]]) {
+for (const [label, path] of [
+  ['Free Lanes', freeLanesEsmPath],
+  ['Terran Armada', terranArmadaEsmPath],
+]) {
   if (expectedBySource.has(label)) {
     if (!path) throw new Error('Pass a master path for ' + label + '.');
     results.push(await validateMaster(label, path, expectedBySource.get(label)));

@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PAPYRUS_INSPECTIONS, PAPYRUS_INSPECTION_SPECS, papyrusInspectionRequest } from '../src/views/console.command-center/main/papyrus-inspections.ts';
+import {
+  PAPYRUS_INSPECTIONS,
+  PAPYRUS_INSPECTION_SPECS,
+  papyrusInspectionRequest,
+} from '../src/views/console.command-center/main/papyrus-inspections.ts';
 
 test('Papyrus cards provide valid requests and remain unverified', () => {
   assert.equal(PAPYRUS_INSPECTIONS.length, 10);
@@ -22,12 +26,19 @@ test('Papyrus cards provide valid requests and remain unverified', () => {
 
 test('script requests retain placed targets and item IDs and accept plugin filenames with spaces', () => {
   assert.deepEqual(papyrusInspectionRequest('itemCount', 'ObjectReference.GetItemCount 00000014 0000000F'), {
-    operation: 'itemCount', target: '00000014', item: '0000000F',
+    operation: 'itemCount',
+    target: '00000014',
+    item: '0000000F',
   });
   assert.deepEqual(papyrusInspectionRequest('pluginInstalled', 'Game.IsPluginInstalled Example Mod.esm'), {
-    operation: 'pluginInstalled', plugin: 'Example Mod.esm',
+    operation: 'pluginInstalled',
+    plugin: 'Example Mod.esm',
   });
-  for (const command of ['Game.IsPluginInstalled ../Example.esm', 'Game.IsPluginInstalled Example.esm\nQuitGame', 'Game.IsPluginInstalled Example.txt']) {
+  for (const command of [
+    'Game.IsPluginInstalled ../Example.esm',
+    'Game.IsPluginInstalled Example.esm\nQuitGame',
+    'Game.IsPluginInstalled Example.txt',
+  ]) {
     assert.throws(() => papyrusInspectionRequest('pluginInstalled', command));
   }
   assert.throws(() => papyrusInspectionRequest('scale', 'ObjectReference.GetScale player extra'));

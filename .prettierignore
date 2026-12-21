@@ -14,3 +14,10 @@ native/third_party/
 native/lib/
 package-lock.json
 *.md
+
+# Legacy files whose tests still match exact source wording. Format each one
+# when its tests become behavior tests, then remove it from this list.
+src/views/console.command-center/main/main.ts
+src/views/console.command-center/main/style.css
+src/views/console.command-center/main/commands.ts
+src/views/console.command-center/main/id-catalog.ts

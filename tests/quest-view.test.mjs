@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-registerHooks({ resolve(s, c, n) { return n(s.startsWith('.') && !/\.[a-z]+$/i.test(s) ? s + '.ts' : s, c); } });
+registerHooks({
+  resolve(s, c, n) {
+    return n(s.startsWith('.') && !/\.[a-z]+$/i.test(s) ? s + '.ts' : s, c);
+  },
+});
 const { createQuestView, normalizedQuestId } = await import('../src/views/console.command-center/main/quest-view.ts');
 const { uiPreferences } = await import('../src/views/console.command-center/main/ui-preferences.ts');
 const { QUEST_BROWSER_ENTRIES } = await import('../src/views/console.command-center/main/quest-browser.ts');
@@ -9,8 +13,17 @@ const { QUEST_BROWSER_ENTRIES } = await import('../src/views/console.command-cen
 globalThis.CSS = { escape: (value) => value };
 
 const record = (editorId, extra = {}) => ({
-  quest: `Quest ${editorId}`, editorId, questId: `0000${editorId.slice(-4)}`, localFormId: editorId.slice(-4), plugin: 'Starfield.esm',
-  stages: [10, 20, 30], source: 'Base Game', requirement: null, category: 'Main Quests', internal: false, ...extra,
+  quest: `Quest ${editorId}`,
+  editorId,
+  questId: `0000${editorId.slice(-4)}`,
+  localFormId: editorId.slice(-4),
+  plugin: 'Starfield.esm',
+  stages: [10, 20, 30],
+  source: 'Base Game',
+  requirement: null,
+  category: 'Main Quests',
+  internal: false,
+  ...extra,
 });
 const MAIN = record('MQ000101');
 const SIDE = record('SQ000202', { category: 'Side Quests & Encounters', stages: [5] });
@@ -19,7 +32,7 @@ const DLC = record('DL000404', { source: 'Shattered Space', plugin: 'ShatteredSp
 
 // A button as the click handler sees it: closest() matches one attribute.
 const clicked = (attribute, dataset = {}, extra = {}) => ({
-  closest: (selector) => selector === `[${attribute}]` ? { dataset, ...extra } : null,
+  closest: (selector) => (selector === `[${attribute}]` ? { dataset, ...extra } : null),
 });
 
 function setup({ entries = [MAIN, SIDE, SUPPORT, DLC], advanced = true, plugins = null, scanned, values = {} } = {}) {
@@ -27,7 +40,11 @@ function setup({ entries = [MAIN, SIDE, SUPPORT, DLC], advanced = true, plugins 
   const log = { renders: 0, statuses: [], results: [], reads: [], executions: [], activity: [], recent: [], focus: [], forgot: 0 };
   const scroller = { scrollTop: 0 };
   const detail = {};
-  const list = { innerHTML: '', querySelectorAll: () => [], querySelector: (selector) => selector === '.quest-browser-list' ? scroller : selector === '.quest-browser-selection' ? detail : null };
+  const list = {
+    innerHTML: '',
+    querySelectorAll: () => [],
+    querySelector: (selector) => (selector === '.quest-browser-list' ? scroller : selector === '.quest-browser-selection' ? detail : null),
+  };
   const state = { query: '', active: true, ready: true, choosing: false, plugins };
   const view = createQuestView({
     list,
@@ -45,11 +62,18 @@ function setup({ entries = [MAIN, SIDE, SUPPORT, DLC], advanced = true, plugins 
       return { ok: true, operation: payload.operation, value: typeof value === 'function' ? value(payload.stage) : value };
     },
     readPluginLoadOrder: async () => state.plugins && { ok: true, plugins: state.plugins },
-    forgetPluginLoadOrder: () => { log.forgot += 1; },
+    forgetPluginLoadOrder: () => {
+      log.forgot += 1;
+    },
     findScannedQuest: () => scanned,
     selectedRecordEditorId: () => undefined,
-    render: () => { log.renders += 1; scroller.scrollTop = 0; },
-    rerenderKeepingPosition: () => { log.renders += 1; },
+    render: () => {
+      log.renders += 1;
+      scroller.scrollTop = 0;
+    },
+    rerenderKeepingPosition: () => {
+      log.renders += 1;
+    },
     setStatus: (message, tone) => log.statuses.push([message, tone]),
     describe: (error) => error.message,
     recordDiagnostic() {},
@@ -62,7 +86,16 @@ function setup({ entries = [MAIN, SIDE, SUPPORT, DLC], advanced = true, plugins 
   return { view, log, list, detail, scroller, state };
 }
 
-const modQuest = { quest: 'Mod Quest', editorId: 'ExampleQuest', questId: 'FE123800', stages: [], source: 'Example.esm', requirement: null, category: 'Quests', internal: false };
+const modQuest = {
+  quest: 'Mod Quest',
+  editorId: 'ExampleQuest',
+  questId: 'FE123800',
+  stages: [],
+  source: 'Example.esm',
+  requirement: null,
+  category: 'Quests',
+  internal: false,
+};
 
 test('a mod quest without scanned stages offers a live read and manual stage entry, not an invented list', () => {
   const html = setup().view.selectionHtml(modQuest, true);
@@ -91,7 +124,8 @@ test('packaged and scanned quests show their recorded stage buttons and read ful
 test('an inactive plugin or missing backend disables everything that touches the game', () => {
   const { view, state } = setup();
   const inactive = view.selectionHtml({ ...modQuest, source: 'Terran Armada', available: false, stages: [10] });
-  for (const action of ['start', 'stop', 'complete', 'reset']) assert.match(inactive, new RegExp(`data-quest-action="${action}"[^>]* disabled`));
+  for (const action of ['start', 'stop', 'complete', 'reset'])
+    assert.match(inactive, new RegExp(`data-quest-action="${action}"[^>]* disabled`));
   assert.match(inactive, /data-quest-inspect="history"[^>]* disabled/);
   assert.match(inactive, /data-copy-text="FE123800"[^>]* disabled/);
   assert.match(inactive, /data-quest-stage="10"[^>]* disabled/);
@@ -169,14 +203,19 @@ test('picking a quest for a command field adds the banner and the Use button', a
 });
 
 test('inspecting history reads every stage, marks the buttons, and keeps the list position', async () => {
-  const { view, log, scroller } = setup({ values: { currentStage: 20, isRunning: true, isCompleted: false, isStageDone: (stage) => stage <= 20 } });
+  const { view, log, scroller } = setup({
+    values: { currentStage: 20, isRunning: true, isCompleted: false, isStageDone: (stage) => stage <= 20 },
+  });
   await view.inspect(MAIN.questId, MAIN.quest, 'history', undefined, 240);
-  assert.deepEqual(log.reads.map(([route, payload]) => [route, payload.operation, payload.stage]), [
-    ['console.command-center.questRead', 'currentStage', undefined],
-    ['console.command-center.questRead', 'isRunning', undefined],
-    ['console.command-center.questRead', 'isCompleted', undefined],
-    ...[10, 20, 30].map((stage) => ['console.command-center.questRead', 'isStageDone', stage]),
-  ]);
+  assert.deepEqual(
+    log.reads.map(([route, payload]) => [route, payload.operation, payload.stage]),
+    [
+      ['console.command-center.questRead', 'currentStage', undefined],
+      ['console.command-center.questRead', 'isRunning', undefined],
+      ['console.command-center.questRead', 'isCompleted', undefined],
+      ...[10, 20, 30].map((stage) => ['console.command-center.questRead', 'isStageDone', stage]),
+    ],
+  );
   const result = log.results.at(-1);
   assert.equal(result.phase, 'ready');
   assert.equal(result.command, `sqs ${normalizedQuestId(MAIN.questId)}`);
@@ -209,9 +248,12 @@ test('inspection reports an inactive plugin, missing stages, or a failed read wi
 
 test('the inspect button reads the quest and returns controller focus to it afterwards', async () => {
   const { view, log, list } = setup({ values: { currentStage: 0, isRunning: false, isCompleted: false } });
-  assert.equal(view.handleClick(clicked('data-quest-inspect', { questInspect: 'stage', questId: MAIN.questId, questTitle: MAIN.quest })), true);
+  assert.equal(
+    view.handleClick(clicked('data-quest-inspect', { questInspect: 'stage', questId: MAIN.questId, questTitle: MAIN.quest })),
+    true,
+  );
   const button = { dataset: { questId: MAIN.questId } };
-  list.querySelectorAll = (selector) => selector === '[data-quest-inspect]' ? [{ dataset: { questId: 'other' } }, button] : [];
+  list.querySelectorAll = (selector) => (selector === '[data-quest-inspect]' ? [{ dataset: { questId: 'other' } }, button] : []);
   assert.equal(log.focus[0](), button);
 });
 
@@ -221,7 +263,10 @@ test('state and stage buttons ask for confirmation of dangerous commands', () =>
     assert.equal(view.handleClick(clicked('data-quest-action', { questAction: action, questId: 'ABC', questTitle: 'Q' })), true);
   }
   view.handleClick(clicked('data-quest-command', { questCommand: 'setstage ABC 40', questTitle: 'Q', questStage: '40' }));
-  assert.deepEqual(log.executions.map((execution) => execution.command), ['startquest ABC', 'stopquest ABC', 'completequest ABC', 'resetquest ABC', 'setstage ABC 40']);
+  assert.deepEqual(
+    log.executions.map((execution) => execution.command),
+    ['startquest ABC', 'stopquest ABC', 'completequest ABC', 'resetquest ABC', 'setstage ABC 40'],
+  );
   for (const execution of log.executions) {
     assert.equal(execution.definition.risk, 'danger');
     assert.equal(execution.definition.verifyInGame, true);
@@ -232,9 +277,16 @@ test('state and stage buttons ask for confirmation of dangerous commands', () =>
 
 test('a typed mod quest stage must be a number from 0 through 65535', () => {
   const { view, log } = setup();
-  const press = (value) => view.handleClick(clicked('data-mod-quest-set-stage', { questId: 'FE123800', questTitle: 'Mod Quest' }, {
-    closest: () => ({ querySelector: () => ({ value, focus() {} }) }),
-  }));
+  const press = (value) =>
+    view.handleClick(
+      clicked(
+        'data-mod-quest-set-stage',
+        { questId: 'FE123800', questTitle: 'Mod Quest' },
+        {
+          closest: () => ({ querySelector: () => ({ value, focus() {} }) }),
+        },
+      ),
+    );
   for (const value of ['', '-1', '1.5', '65536', 'ten']) press(value);
   assert.equal(log.executions.length, 0);
   assert.equal(log.statuses.filter(([, tone]) => tone === 'error').length, 5);
@@ -267,7 +319,8 @@ test('refresh recovers every installed DLC quest with live IDs and keeps missing
 
   state.plugins = plugins;
   await refresh();
-  for (const source of ['Base Game', 'Shattered Space', 'Free Lanes', 'Terran Armada']) assert.equal(resolved(source).available, true, source);
+  for (const source of ['Base Game', 'Shattered Space', 'Free Lanes', 'Terran Armada'])
+    assert.equal(resolved(source).available, true, source);
 
   state.plugins = plugins.slice(0, 2);
   await refresh();
@@ -275,7 +328,7 @@ test('refresh recovers every installed DLC quest with live IDs and keeps missing
   view.render();
   const key = /data-select-quest="([^"]+)"/.exec(list.innerHTML)[1];
   const detail = {};
-  list.querySelector = (selector) => selector === '.quest-browser-selection' ? detail : null;
+  list.querySelector = (selector) => (selector === '.quest-browser-selection' ? detail : null);
   view.selectQuest(key);
   assert.match(detail.outerHTML, /Required plugin is not active/);
   assert.equal(log.forgot, 3);

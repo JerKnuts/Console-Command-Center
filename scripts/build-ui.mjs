@@ -42,10 +42,7 @@ const builtIndexPath = resolve(viewRoot, 'index.html');
 const builtIndex = await readFile(builtIndexPath, 'utf8');
 await writeFile(
   builtIndexPath,
-  builtIndex.replace(
-    '</head>',
-    '  <link rel="stylesheet" href="/shared/osfui.css">\n  <script src="/shared/osfui.js"></script>\n</head>',
-  ),
+  builtIndex.replace('</head>', '  <link rel="stylesheet" href="/shared/osfui.css">\n  <script src="/shared/osfui.js"></script>\n</head>'),
 );
 
 const manifest = {

@@ -44,9 +44,7 @@ export function createModScanner(host: ModScannerHost) {
     modCatalogScanReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     detail.textContent = 'Reading the active load order and plugin headers.';
     const known = host.knownCatalogCount();
-    count.textContent = known > 0
-      ? `Checking ${known.toLocaleString()} known plugins…`
-      : 'Discovering plugins…';
+    count.textContent = known > 0 ? `Checking ${known.toLocaleString()} known plugins…` : 'Discovering plugins…';
     updateModCatalogSummaryTimer();
     cancelButton.disabled = false;
     cancelButton.textContent = 'Cancel Scan';
@@ -81,13 +79,27 @@ export function createModScanner(host: ModScannerHost) {
     host.setStatus('Cancelling the Mod Browser scan after the current plugin reply. The existing catalog will be kept.', 'normal');
   }
 
-  async function requestModCatalogRecords(catalog: ModCatalogSummary, index: number, total: number, action: string, showProgress = true, idsFound = 0): Promise<ModCatalogSummary | null> {
+  async function requestModCatalogRecords(
+    catalog: ModCatalogSummary,
+    index: number,
+    total: number,
+    action: string,
+    showProgress = true,
+    idsFound = 0,
+  ): Promise<ModCatalogSummary | null> {
     if (showProgress) {
-      setModCatalogSummaryProgress(`${action} ${catalog.name}.`, `Mod ${(index + 1).toLocaleString()} / ${total.toLocaleString()} · ${idsFound.toLocaleString()} IDs found`);
+      setModCatalogSummaryProgress(
+        `${action} ${catalog.name}.`,
+        `Mod ${(index + 1).toLocaleString()} / ${total.toLocaleString()} · ${idsFound.toLocaleString()} IDs found`,
+      );
       await paintModCatalogSummaryScan();
     }
     try {
-      const reply = await host.request<ModCatalogReply>('console.command-center.modCatalogRecords', { plugin: catalog.plugin }, { timeoutMs: 0 });
+      const reply = await host.request<ModCatalogReply>(
+        'console.command-center.modCatalogRecords',
+        { plugin: catalog.plugin },
+        { timeoutMs: 0 },
+      );
       if (!reply.ok || reply.error) throw new Error(reply.error || 'The mod returned an invalid catalog reply.');
       return normalizeModCatalogs(reply)[0] ?? null;
     } catch {
@@ -103,7 +115,10 @@ export function createModScanner(host: ModScannerHost) {
     modCatalogScanAllComplete = false;
     modCatalogScanCancelRequested = false;
     beginModCatalogSummaryScan();
-    setModCatalogSummaryProgress('Scanning active mods and collecting all supported IDs.', 'This may take a while with a large load order.');
+    setModCatalogSummaryProgress(
+      'Scanning active mods and collecting all supported IDs.',
+      'This may take a while with a large load order.',
+    );
     host.renderNavigation();
     await paintModCatalogSummaryScan();
     try {
@@ -119,18 +134,27 @@ export function createModScanner(host: ModScannerHost) {
       let failed = 0;
       for (let index = 0; index < discoveredCatalogs.length; ++index) {
         if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
-        const loaded = await requestModCatalogRecords(discoveredCatalogs[index], index, discoveredCatalogs.length, 'Scanning IDs from', true, scannedIdTotal);
+        const loaded = await requestModCatalogRecords(
+          discoveredCatalogs[index],
+          index,
+          discoveredCatalogs.length,
+          'Scanning IDs from',
+          true,
+          scannedIdTotal,
+        );
         if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
         if (loaded) {
           scannedCatalogs.push(loaded);
           scannedIdTotal += loaded.entries.length;
-        }
-        else ++failed;
+        } else ++failed;
       }
       if (discoveredCatalogs.length > 0 && scannedCatalogs.length === 0) {
         throw new Error('No mod catalog replies could be loaded. The existing catalog was kept.');
       }
-      setModCatalogSummaryProgress('Finishing the Mod Browser catalog.', `Mod ${discoveredCatalogs.length.toLocaleString()} / ${discoveredCatalogs.length.toLocaleString()} · ${scannedIdTotal.toLocaleString()} IDs found`);
+      setModCatalogSummaryProgress(
+        'Finishing the Mod Browser catalog.',
+        `Mod ${discoveredCatalogs.length.toLocaleString()} / ${discoveredCatalogs.length.toLocaleString()} · ${scannedIdTotal.toLocaleString()} IDs found`,
+      );
       await paintModCatalogSummaryScan();
       if (modCatalogScanCancelRequested) throw new Error('Scan cancelled by the user.');
       scannedCatalogs.sort((left, right) => right.entries.length - left.entries.length || left.name.localeCompare(right.name));
@@ -152,7 +176,10 @@ export function createModScanner(host: ModScannerHost) {
         `Elapsed: ${(elapsedMs / 1000).toFixed(1)} seconds`,
       ].join('\n');
       host.addActivitySummary('Mod Browser Scan', 'Mod Browser', 'Scan Mods', 'success', `Result: ${details}`);
-      host.setStatus(`Scanned ${discoveredCatalogs.length.toLocaleString()} mods and loaded ${total.toLocaleString()} IDs for this session. ${empty.toLocaleString()} mods with no supported IDs are hidden${failed ? `; ${failed.toLocaleString()} mods could not be read` : ''}.`, failed ? 'normal' : 'success');
+      host.setStatus(
+        `Scanned ${discoveredCatalogs.length.toLocaleString()} mods and loaded ${total.toLocaleString()} IDs for this session. ${empty.toLocaleString()} mods with no supported IDs are hidden${failed ? `; ${failed.toLocaleString()} mods could not be read` : ''}.`,
+        failed ? 'normal' : 'success',
+      );
     } catch (error) {
       const elapsedSeconds = ((performance.now() - scanStartedAt) / 1000).toFixed(1);
       if (modCatalogScanCancelRequested) {

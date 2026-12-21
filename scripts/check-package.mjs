@@ -17,7 +17,17 @@ export const REQUIRED = [
   'licenses/bcdec.txt',
 ];
 const ALLOWED_ROOTS = new Set(['SFSE', 'licenses']);
-const FORBIDDEN = [/\.map$/i, /\.log$/i, /\.zip$/i, /\.pdb$/i, /\.pyc$/i, /(^|\/)node_modules\//, /(^|\/)\.git/, /^SFSE\/Plugins\/OSFUI\//, /Thumbs\.db$|Desktop\.ini$|\.DS_Store$/];
+const FORBIDDEN = [
+  /\.map$/i,
+  /\.log$/i,
+  /\.zip$/i,
+  /\.pdb$/i,
+  /\.pyc$/i,
+  /(^|\/)node_modules\//,
+  /(^|\/)\.git/,
+  /^SFSE\/Plugins\/OSFUI\//,
+  /Thumbs\.db$|Desktop\.ini$|\.DS_Store$/,
+];
 
 /** Pure check over a list of entry names. Returns a list of problems. */
 export function checkEntries(names) {
@@ -44,7 +54,10 @@ export function dllHasVersion(bytes, version) {
 export function readZip(buffer) {
   let end = -1;
   for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--) {
-    if (buffer.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      end = i;
+      break;
+    }
   }
   if (end < 0) throw new Error('Not a zip file.');
   const count = buffer.readUInt16LE(end + 10);
@@ -76,7 +89,7 @@ async function listFiles(directory) {
   const result = [];
   for (const item of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, item.name);
-    if (item.isDirectory()) result.push(...await listFiles(path));
+    if (item.isDirectory()) result.push(...(await listFiles(path)));
     else result.push(path);
   }
   return result;
@@ -98,10 +111,12 @@ async function main() {
     await stat(zipPath);
     const zip = readZip(await readFile(zipPath));
     problems.push(...checkEntries(zip.names).map((text) => `zip: ${text}`));
-    const distSet = new Set(names), zipSet = new Set(zip.names);
+    const distSet = new Set(names),
+      zipSet = new Set(zip.names);
     for (const name of distSet) if (!zipSet.has(name)) problems.push(`zip: missing ${name} that dist has.`);
     for (const name of zipSet) if (!distSet.has(name)) problems.push(`zip: contains ${name} that dist does not.`);
-    if (!dllHasVersion(zip.read('SFSE/Plugins/ConsoleCommandCenter.dll'), version)) problems.push(`zip: the DLL does not contain version ${version}.`);
+    if (!dllHasVersion(zip.read('SFSE/Plugins/ConsoleCommandCenter.dll'), version))
+      problems.push(`zip: the DLL does not contain version ${version}.`);
     zipNote = `${zip.names.length} zip entries`;
   } catch (error) {
     if (error?.code !== 'ENOENT') problems.push(`zip: ${error.message}`);

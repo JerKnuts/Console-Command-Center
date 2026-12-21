@@ -73,7 +73,7 @@ export function createQuestView(host: QuestViewHost) {
   let selectedQuestKey: string | null = null;
 
   function selectCategory(source: string | undefined, category: string | undefined): boolean {
-    if (!category || !QUEST_BROWSER_CATEGORY_ORDER.includes(category as typeof QUEST_BROWSER_CATEGORY_ORDER[number])) return false;
+    if (!category || !QUEST_BROWSER_CATEGORY_ORDER.includes(category as (typeof QUEST_BROWSER_CATEGORY_ORDER)[number])) return false;
     if (source !== 'Base Game' && source !== 'Shattered Space' && source !== 'Free Lanes' && source !== 'Terran Armada') return false;
     questBrowserSource = source;
     questBrowserCategory = category;
@@ -87,15 +87,21 @@ export function createQuestView(host: QuestViewHost) {
   }
 
   function sidebarHtml(): string {
-    return (['Base Game', 'Shattered Space', 'Free Lanes', 'Terran Armada'] as const).map((source) => {
-      const buttons = QUEST_BROWSER_CATEGORY_ORDER.filter((category) => uiPreferences.advanced || category !== 'Internal / System').map((category) => ({
-        category,
-        count: questBrowserEntries.filter((entry) => entry.source === source && entry.category === category).length,
-      })).filter(({ count }) => count > 0)
-        .map(({ category, count }) => questSidebarCategoryButton(source, category, count, questBrowserSource === source && questBrowserCategory === category))
-        .join('');
-      return `<div class="sidebar-source-heading quest-source-heading">${escapeHtml(source)}</div>${buttons}`;
-    }).join('');
+    return (['Base Game', 'Shattered Space', 'Free Lanes', 'Terran Armada'] as const)
+      .map((source) => {
+        const buttons = QUEST_BROWSER_CATEGORY_ORDER.filter((category) => uiPreferences.advanced || category !== 'Internal / System')
+          .map((category) => ({
+            category,
+            count: questBrowserEntries.filter((entry) => entry.source === source && entry.category === category).length,
+          }))
+          .filter(({ count }) => count > 0)
+          .map(({ category, count }) =>
+            questSidebarCategoryButton(source, category, count, questBrowserSource === source && questBrowserCategory === category),
+          )
+          .join('');
+        return `<div class="sidebar-source-heading quest-source-heading">${escapeHtml(source)}</div>${buttons}`;
+      })
+      .join('');
   }
 
   function categoryTitle(): string {
@@ -108,8 +114,27 @@ export function createQuestView(host: QuestViewHost) {
       questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER[0];
       selectedQuestKey = null;
     }
-    if (host.isActive() && questBrowserLoaded && questBrowserCategory !== 'all' && !host.query() && !questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === questBrowserCategory && visibleQuestRecord(entry, uiPreferences.advanced))) {
-      questBrowserCategory = QUEST_BROWSER_CATEGORY_ORDER.find((category) => questBrowserEntries.some((entry) => (questBrowserSource === 'all' || entry.source === questBrowserSource) && entry.category === category && visibleQuestRecord(entry, uiPreferences.advanced))) ?? QUEST_BROWSER_CATEGORY_ORDER[0];
+    if (
+      host.isActive() &&
+      questBrowserLoaded &&
+      questBrowserCategory !== 'all' &&
+      !host.query() &&
+      !questBrowserEntries.some(
+        (entry) =>
+          (questBrowserSource === 'all' || entry.source === questBrowserSource) &&
+          entry.category === questBrowserCategory &&
+          visibleQuestRecord(entry, uiPreferences.advanced),
+      )
+    ) {
+      questBrowserCategory =
+        QUEST_BROWSER_CATEGORY_ORDER.find((category) =>
+          questBrowserEntries.some(
+            (entry) =>
+              (questBrowserSource === 'all' || entry.source === questBrowserSource) &&
+              entry.category === category &&
+              visibleQuestRecord(entry, uiPreferences.advanced),
+          ),
+        ) ?? QUEST_BROWSER_CATEGORY_ORDER[0];
       selectedQuestKey = null;
     }
   }
@@ -117,7 +142,8 @@ export function createQuestView(host: QuestViewHost) {
   function ensureLoaded(): Promise<void> {
     if (questBrowserLoaded) return Promise.resolve();
     if (questBrowserLoading) return questBrowserLoading;
-    questBrowserLoading = host.loadEntries()
+    questBrowserLoading = host
+      .loadEntries()
       .then(async (packaged) => {
         questBrowserEntries = resolvePackagedQuestCatalog(packaged, await host.readPluginLoadOrder());
         questBrowserLoaded = true;
@@ -140,7 +166,15 @@ export function createQuestView(host: QuestViewHost) {
       return;
     }
     questBrowserEntries = resolvePackagedQuestCatalog(questBrowserEntries, reply);
-    host.recordDiagnostic('quest-plugin-refresh', JSON.stringify({ pluginCount: reply.plugins?.length, owners: reply.plugins?.filter(plugin => ['shatteredspace.esm', 'sfbgs00d.esm', 'sfbgs050.esm'].includes(plugin.plugin.toLowerCase())) }));
+    host.recordDiagnostic(
+      'quest-plugin-refresh',
+      JSON.stringify({
+        pluginCount: reply.plugins?.length,
+        owners: reply.plugins?.filter((plugin) =>
+          ['shatteredspace.esm', 'sfbgs00d.esm', 'sfbgs050.esm'].includes(plugin.plugin.toLowerCase()),
+        ),
+      }),
+    );
     host.rerenderKeepingPosition();
     host.setStatus('Quest plugin IDs refreshed from the active load order.', 'normal');
   }
@@ -161,7 +195,10 @@ export function createQuestView(host: QuestViewHost) {
       entry.category,
       entry.requirement ?? '',
       ...entry.stages.map(String),
-    ].flatMap(value => [value, translateUiText(String(value ?? ''))]).join(' ').toLowerCase();
+    ]
+      .flatMap((value) => [value, translateUiText(String(value ?? ''))])
+      .join(' ')
+      .toLowerCase();
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     return terms.every((term) => haystack.includes(term));
   }
@@ -183,7 +220,16 @@ export function createQuestView(host: QuestViewHost) {
   </button>`;
   }
 
-  function selectionHtml(entry: (Pick<QuestBrowserEntry, 'quest' | 'editorId' | 'questId' | 'stages' | 'requirement' | 'category' | 'internal'> & { source: string; stagesScanned?: boolean; available?: boolean }) | undefined, modQuest = false): string {
+  function selectionHtml(
+    entry:
+      | (Pick<QuestBrowserEntry, 'quest' | 'editorId' | 'questId' | 'stages' | 'requirement' | 'category' | 'internal'> & {
+          source: string;
+          stagesScanned?: boolean;
+          available?: boolean;
+        })
+      | undefined,
+    modQuest = false,
+  ): string {
     if (!entry) {
       return `<aside class="quest-browser-selection quest-browser-selection--empty" aria-label="Selected quest">
       <span class="osf-eyebrow">SELECTED QUEST</span>
@@ -195,30 +241,31 @@ export function createQuestView(host: QuestViewHost) {
     const questActionsReady = host.isBackendReady() && entry.available !== false;
     const scannedStagesKnown = !modQuest || entry.stagesScanned === true;
     const progress = questProgressSnapshots.get(normalizedQuestId(entry.questId));
-    const stages = entry.stages.map((stage) => {
-      const command = `setstage ${entry.questId} ${stage}`;
-      const isCurrent = progress?.currentStage === stage;
-      const isDone = progress?.completedStages.has(stage) ?? false;
-      const stateClass = isCurrent ? ' quest-stage-button--current' : isDone ? ' quest-stage-button--done' : progress ? ' quest-stage-button--unset' : '';
-      const stateLabel = isCurrent ? 'CURRENT' : isDone ? 'DONE' : progress ? 'NOT SET' : 'STAGE';
-      return `<button class="quest-stage-button${stateClass}" type="button" data-quest-command="${escapeHtml(command)}" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}" data-quest-stage="${stage}"${questActionsReady ? '' : ' disabled'}>
+    const stages = entry.stages
+      .map((stage) => {
+        const command = `setstage ${entry.questId} ${stage}`;
+        const isCurrent = progress?.currentStage === stage;
+        const isDone = progress?.completedStages.has(stage) ?? false;
+        const stateClass = isCurrent
+          ? ' quest-stage-button--current'
+          : isDone
+            ? ' quest-stage-button--done'
+            : progress
+              ? ' quest-stage-button--unset'
+              : '';
+        const stateLabel = isCurrent ? 'CURRENT' : isDone ? 'DONE' : progress ? 'NOT SET' : 'STAGE';
+        return `<button class="quest-stage-button${stateClass}" type="button" data-quest-command="${escapeHtml(command)}" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}" data-quest-stage="${stage}"${questActionsReady ? '' : ' disabled'}>
       <span>${stateLabel}</span><strong>${stage}</strong>
     </button>`;
-    }).join('');
+      })
+      .join('');
 
-    const requirement = entry.requirement
-      ? `<span class="quest-browser-requirement">${escapeHtml(entry.requirement)}</span>`
-      : '';
-    const internal = entry.internal
-      ? '<span class="quest-browser-internal">SUPPORT / INTERNAL QUEST</span>'
-      : '';
+    const requirement = entry.requirement ? `<span class="quest-browser-requirement">${escapeHtml(entry.requirement)}</span>` : '';
+    const internal = entry.internal ? '<span class="quest-browser-internal">SUPPORT / INTERNAL QUEST</span>' : '';
     const variantLabel = questBrowserVariantLabel(entry);
-    const variant = variantLabel
-      ? `<span class="quest-browser-variant">${escapeHtml(variantLabel)}</span>`
-      : '';
-    const flags = requirement || internal || variant
-      ? `<span class="quest-browser-selection-flags">${requirement}${internal}${variant}</span>`
-      : '';
+    const variant = variantLabel ? `<span class="quest-browser-variant">${escapeHtml(variantLabel)}</span>` : '';
+    const flags =
+      requirement || internal || variant ? `<span class="quest-browser-selection-flags">${requirement}${internal}${variant}</span>` : '';
 
     return `
     <aside class="quest-browser-selection" aria-label="Selected quest">
@@ -228,9 +275,13 @@ export function createQuestView(host: QuestViewHost) {
         ${flags}
         <dl class="quest-browser-metadata">
           <div><dt>Source</dt><dd>${escapeHtml(entry.source)}</dd></div>
-          ${uiPreferences.advanced ? `<div><dt>Category</dt><dd>${escapeHtml(entry.category)}</dd></div>
+          ${
+            uiPreferences.advanced
+              ? `<div><dt>Category</dt><dd>${escapeHtml(entry.category)}</dd></div>
             <div><dt>Editor ID</dt><dd><code>${escapeHtml(entry.editorId)}</code></dd></div>
-            <div><dt>Form ID</dt><dd>${entry.available === false ? 'Required plugin is not active' : `<code>${escapeHtml(entry.questId)}</code>`}</dd></div>` : ''}
+            <div><dt>Form ID</dt><dd>${entry.available === false ? 'Required plugin is not active' : `<code>${escapeHtml(entry.questId)}</code>`}</dd></div>`
+              : ''
+          }
           <div><dt>Stages</dt><dd>${modQuest && !scannedStagesKnown ? 'Scan again to load stages' : entry.stages.length.toLocaleString()}</dd></div>
         </dl>
         <div class="quest-browser-actions">
@@ -247,14 +298,18 @@ export function createQuestView(host: QuestViewHost) {
           <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-quest-action="complete" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Complete Quest</button>
           <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-quest-action="reset" data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Reset Quest</button>
         </div>
-        ${modQuest ? `<div class="mod-quest-stage-controls">
+        ${
+          modQuest
+            ? `<div class="mod-quest-stage-controls">
             <label><span class="osf-eyebrow">SET QUEST STAGE</span><input class="osf-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" aria-label="Quest stage number" placeholder="Known stage number" data-mod-quest-stage-input></label>
             <button class="osf-btn osf-btn--sm osf-btn--danger" type="button" data-mod-quest-set-stage data-quest-id="${escapeHtml(entry.questId)}" data-quest-title="${escapeHtml(entry.quest)}"${questActionsReady ? '' : ' disabled'}>Set Stage</button>
             <p>${scannedStagesKnown ? 'Choose a recorded stage below, or enter a known stage number.' : 'Stage data is unavailable. Scan Mods again, or enter a known stage from the mod author.'} Setting a stage can skip scripts, dialogue, rewards, or prerequisites. Save first.</p>
           </div>
-          ${scannedStagesKnown ? `<div class="quest-browser-stage-label"><span class="osf-eyebrow">ALL RECORDED STAGES</span></div><div class="quest-stage-grid">${stages || '<div class="quest-browser-no-stages">No explicit stage indexes were found in this quest record.</div>'}</div>` : ''}` : `
+          ${scannedStagesKnown ? `<div class="quest-browser-stage-label"><span class="osf-eyebrow">ALL RECORDED STAGES</span></div><div class="quest-stage-grid">${stages || '<div class="quest-browser-no-stages">No explicit stage indexes were found in this quest record.</div>'}</div>` : ''}`
+            : `
           <div class="quest-browser-stage-label"><span class="osf-eyebrow">ALL RECORDED STAGES</span><span>Setting a stage can skip scripts, dialogue, rewards, or prerequisites. Save first.</span></div>
-          <div class="quest-stage-grid">${stages || '<div class="quest-browser-no-stages">No explicit stage indexes were found in this quest record.</div>'}</div>`}
+          <div class="quest-stage-grid">${stages || '<div class="quest-browser-no-stages">No explicit stage indexes were found in this quest record.</div>'}</div>`
+        }
       </div>
     </aside>`;
   }
@@ -341,9 +396,10 @@ export function createQuestView(host: QuestViewHost) {
     try {
       await ensureLoaded();
       const scannedQuest = host.findScannedQuest(questId);
-      const entry = scannedQuest && Array.isArray(scannedQuest.questStages)
-        ? { quest: scannedQuest.label, editorId: scannedQuest.editorId ?? 'Not provided', questId, stages: scannedQuest.questStages }
-        : questBrowserEntries.find((candidate) => normalizedQuestId(candidate.questId) === questId);
+      const entry =
+        scannedQuest && Array.isArray(scannedQuest.questStages)
+          ? { quest: scannedQuest.label, editorId: scannedQuest.editorId ?? 'Not provided', questId, stages: scannedQuest.questStages }
+          : questBrowserEntries.find((candidate) => normalizedQuestId(candidate.questId) === questId);
       if (mode === 'history' && !entry) {
         throw new Error('Stage History needs recorded stages. Run Scan Mods again to load mod quest stages.');
       }
@@ -407,8 +463,12 @@ export function createQuestView(host: QuestViewHost) {
     if (questInspectButton?.dataset.questInspect && questInspectButton.dataset.questId && questInspectButton.dataset.questTitle) {
       const mode = questInspectButton.dataset.questInspect === 'history' ? 'history' : 'stage';
       const inspectedQuestId = questInspectButton.dataset.questId;
-      host.returnFocusTo(() => [...list.querySelectorAll<HTMLButtonElement>('[data-quest-inspect]')]
-        .find((button) => button.dataset.questId === inspectedQuestId) ?? null);
+      host.returnFocusTo(
+        () =>
+          [...list.querySelectorAll<HTMLButtonElement>('[data-quest-inspect]')].find(
+            (button) => button.dataset.questId === inspectedQuestId,
+          ) ?? null,
+      );
       const questListScrollTop = list.querySelector<HTMLElement>('.quest-browser-list')?.scrollTop;
       void inspect(questInspectButton.dataset.questId, questInspectButton.dataset.questTitle, mode, undefined, questListScrollTop);
       return true;
@@ -418,24 +478,35 @@ export function createQuestView(host: QuestViewHost) {
     if (questActionButton?.dataset.questAction && questActionButton.dataset.questId && questActionButton.dataset.questTitle) {
       const actions = {
         start: {
-          verb: 'startquest', label: 'Start', status: 'needs-adjustment' as const,
+          verb: 'startquest',
+          label: 'Start',
+          status: 'needs-adjustment' as const,
           description: 'Start the selected quest. Some quests need a stage before they appear in the quest log.',
-          warning: 'StartQuest can begin content before its prerequisites are ready. Some quests do not become visible until a stage is set. Make a manual save before continuing.',
+          warning:
+            'StartQuest can begin content before its prerequisites are ready. Some quests do not become visible until a stage is set. Make a manual save before continuing.',
         },
         stop: {
-          verb: 'stopquest', label: 'Stop', status: 'verified' as const,
+          verb: 'stopquest',
+          label: 'Stop',
+          status: 'verified' as const,
           description: 'Stop the selected quest without clearing its recorded stages.',
           warning: 'StopQuest can leave scripts, scenes, NPC state, and linked quests inconsistent. Make a manual save before continuing.',
         },
         complete: {
-          verb: 'completequest', label: 'Complete', status: 'verified' as const,
+          verb: 'completequest',
+          label: 'Complete',
+          status: 'verified' as const,
           description: 'Request completion of the selected quest. Not every quest supports generic completion.',
-          warning: 'CompleteQuest can skip objectives, dialogue, scripts, scenes, and rewards, and some quests do not accept generic completion. Make a manual save before continuing.',
+          warning:
+            'CompleteQuest can skip objectives, dialogue, scripts, scenes, and rewards, and some quests do not accept generic completion. Make a manual save before continuing.',
         },
         reset: {
-          verb: 'resetquest', label: 'Reset', status: 'verified' as const,
+          verb: 'resetquest',
+          label: 'Reset',
+          status: 'verified' as const,
           description: 'Clear recorded stages and remove the selected quest from the quest log. This does not restart it.',
-          warning: 'ResetQuest clears recorded stages and removes the quest from the log without restarting it. Existing NPC, scene, and world changes may remain. Use only on a backup save.',
+          warning:
+            'ResetQuest clears recorded stages and removes the quest from the log without restarting it. Existing NPC, scene, and world changes may remain. Use only on a backup save.',
         },
       };
       const action = actions[questActionButton.dataset.questAction as keyof typeof actions];
@@ -456,7 +527,6 @@ export function createQuestView(host: QuestViewHost) {
       return true;
     }
 
-
     const modStageButton = target?.closest<HTMLButtonElement>('[data-mod-quest-set-stage]');
     if (modStageButton?.dataset.questId && modStageButton.dataset.questTitle) {
       const input = modStageButton.closest('.mod-quest-stage-controls')?.querySelector<HTMLInputElement>('[data-mod-quest-stage-input]');
@@ -474,7 +544,8 @@ export function createQuestView(host: QuestViewHost) {
         category: 'Quests',
         description: 'Set the selected mod quest to a known stage.',
         command,
-        warning: 'SetStage can bypass dialogue, scripts, rewards, scenes, or prerequisites. A manually entered stage may not exist in this quest. Make a manual save and use a stage documented for this quest.',
+        warning:
+          'SetStage can bypass dialogue, scripts, rewards, scenes, or prerequisites. A manually entered stage may not exist in this quest. Make a manual save and use a stage documented for this quest.',
         risk: 'danger',
         testStatus: 'untested',
         verifyInGame: true,
@@ -494,7 +565,8 @@ export function createQuestView(host: QuestViewHost) {
         category: 'Quests',
         description: `Set ${questTitle} directly to stage ${stage}.`,
         command,
-        warning: 'SetStage can bypass dialogue, scripts, rewards, scenes, or prerequisites. Make a manual save and use this only to skip past a quest step that is already stuck.',
+        warning:
+          'SetStage can bypass dialogue, scripts, rewards, scenes, or prerequisites. Make a manual save and use this only to skip past a quest step that is already stuck.',
         risk: 'danger',
         testStatus: 'untested',
         verifyInGame: true,

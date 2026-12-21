@@ -17,7 +17,9 @@
     "validate:quests": "node scripts/validate-quest-browser.mjs",
     "build:native": "node native/build.mjs",
     "check:release": "node scripts/check-release.mjs",
-    "check:package": "node scripts/check-package.mjs"
+    "check:package": "node scripts/check-package.mjs",
+    "format": "prettier --write \"src/**/*.ts\" \"src/**/*.css\" \"scripts/**/*.mjs\" \"tests/**/*.mjs\" \"*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"src/**/*.css\" \"scripts/**/*.mjs\" \"tests/**/*.mjs\" \"*.ts\""
   },
   "devDependencies": {
     "@osfui/cli": "0.1.0",

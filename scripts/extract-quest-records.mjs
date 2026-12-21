@@ -79,7 +79,9 @@ async function readEnglishLocalization(ba2Path, pluginStem) {
     for (let index = 0; index < fileCount; index += 1) {
       const offset = index * 36;
       records.push({
-        extension: signature(recordTable, offset + 4).trim().toLowerCase(),
+        extension: signature(recordTable, offset + 4)
+          .trim()
+          .toLowerCase(),
         dataOffset: Number(recordTable.readBigUInt64LE(offset + 16)),
         packedSize: recordTable.readUInt32LE(offset + 24),
         unpackedSize: recordTable.readUInt32LE(offset + 28),
@@ -92,7 +94,10 @@ async function readEnglishLocalization(ba2Path, pluginStem) {
     for (const record of records) {
       const size = nameTable.readUInt16LE(nameOffset);
       nameOffset += 2;
-      record.name = nameTable.subarray(nameOffset, nameOffset + size).toString('utf8').replaceAll('\\', '/');
+      record.name = nameTable
+        .subarray(nameOffset, nameOffset + size)
+        .toString('utf8')
+        .replaceAll('\\', '/');
       nameOffset += size;
     }
 
@@ -158,17 +163,16 @@ try {
     const data = (flags & 0x00040000) !== 0 ? inflateSync(recordData.subarray(4)) : recordData;
     const fields = subrecords(data);
     const editorID = zString(fields.find((field) => field.type === 'EDID')?.data ?? Buffer.alloc(0));
-    const stages = [...new Set(fields
-      .filter((field) => field.type === 'INDX' && field.data.length >= 2)
-      .map((field) => field.data.readUInt16LE(0)))]
-      .sort((left, right) => left - right);
+    const stages = [
+      ...new Set(fields.filter((field) => field.type === 'INDX' && field.data.length >= 2).map((field) => field.data.readUInt16LE(0))),
+    ].sort((left, right) => left - right);
     const full = fields.find((field) => field.type === 'FULL')?.data;
     const fullNameToken = full && full.length >= 4 ? full.readUInt32LE(0) : null;
     quests.push({
       formID: formID.toString(16).toUpperCase().padStart(8, '0'),
       editorID,
       stages,
-      name: fullNameToken === null ? null : localizedStrings.get(fullNameToken) ?? null,
+      name: fullNameToken === null ? null : (localizedStrings.get(fullNameToken) ?? null),
       fullNameToken: fullNameToken === null ? null : fullNameToken.toString(16).toUpperCase().padStart(8, '0'),
     });
     position += 24 + dataSize;

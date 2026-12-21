@@ -9,7 +9,7 @@ function run(command, args) {
   return new Promise((fulfill, reject) => {
     const child = spawn(command, args, { cwd: projectRoot, stdio: 'inherit' });
     child.once('error', reject);
-    child.once('exit', (code) => code === 0 ? fulfill() : reject(new Error(`${command} exited with code ${code}`)));
+    child.once('exit', (code) => (code === 0 ? fulfill() : reject(new Error(`${command} exited with code ${code}`))));
   });
 }
 

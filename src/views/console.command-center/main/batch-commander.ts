@@ -93,13 +93,24 @@ export function syncCustomCommandLineNumbers(input: HTMLTextAreaElement, gutter:
 export function updateCustomCommandLineNumbers(input: HTMLTextAreaElement, gutter: HTMLElement): void {
   const lineCount = Math.max(1, input.value.split(/\r?\n/).length);
   gutter.innerHTML = `<span class="custom-command-line-number-content">${Array.from({ length: lineCount }, (_, index) => `<span class="custom-command-line-number">${index + 1}</span>`).join('')}</span>`;
-  input.closest<HTMLElement>('.custom-command-editor')?.style.setProperty('--custom-gutter-width', `calc(${Math.max(2, String(lineCount).length)}ch + 16px)`);
+  input
+    .closest<HTMLElement>('.custom-command-editor')
+    ?.style.setProperty('--custom-gutter-width', `calc(${Math.max(2, String(lineCount).length)}ch + 16px)`);
   updateCommandHighlight(input);
   syncCustomCommandLineNumbers(input, gutter);
 }
 
 export function createBatchCommander(host: BatchCommanderHost) {
-  const { panel: customPanel, readStringArray, writeStringArray, setStatus, describe, showConfirmation, addActivitySummary, renderNavigation } = host;
+  const {
+    panel: customPanel,
+    readStringArray,
+    writeStringArray,
+    setStatus,
+    describe,
+    showConfirmation,
+    addActivitySummary,
+    renderNavigation,
+  } = host;
   const readOfficialPluginLoadOrder = host.readPluginLoadOrder;
 
   let savedCustomCommands = readSavedCustomCommands();
@@ -114,7 +125,7 @@ export function createBatchCommander(host: BatchCommanderHost) {
   let customSampleRequest = 0;
   let includedBatchDirectory = 'Documents\\My Games\\Starfield\\Console Command Center\\Included Batches';
   let includedBatchSetup: Promise<void> | null = null;
-  let includedBatchEntries: Array<{name:string;file:string;commandCount:number}> = [];
+  let includedBatchEntries: Array<{ name: string; file: string; commandCount: number }> = [];
   let customCommandDraftName = '';
   let customCommandDraft = '';
 
@@ -122,15 +133,19 @@ export function createBatchCommander(host: BatchCommanderHost) {
     try {
       const parsed = JSON.parse(host.storage.getItem(STORAGE_CUSTOM_COMMANDS) ?? '[]');
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter((entry): entry is SavedCustomCommand => {
-        if (!entry || typeof entry !== 'object') return false;
-        const value = entry as Partial<SavedCustomCommand>;
-        return typeof value.id === 'string'
-          && typeof value.name === 'string'
-          && typeof value.commands === 'string'
-          && typeof value.updatedAt === 'number'
-          && (value.favorite === undefined || typeof value.favorite === 'boolean');
-      }).slice(0, MAX_SAVED_CUSTOM_COMMANDS);
+      return parsed
+        .filter((entry): entry is SavedCustomCommand => {
+          if (!entry || typeof entry !== 'object') return false;
+          const value = entry as Partial<SavedCustomCommand>;
+          return (
+            typeof value.id === 'string' &&
+            typeof value.name === 'string' &&
+            typeof value.commands === 'string' &&
+            typeof value.updatedAt === 'number' &&
+            (value.favorite === undefined || typeof value.favorite === 'boolean')
+          );
+        })
+        .slice(0, MAX_SAVED_CUSTOM_COMMANDS);
     } catch {
       return [];
     }
@@ -154,7 +169,11 @@ export function createBatchCommander(host: BatchCommanderHost) {
     commandBatchesLoaded = true;
     if (reply.migrationComplete) {
       writeSavedCustomCommandFavorites();
-      try { host.storage.removeItem(STORAGE_CUSTOM_COMMANDS); } catch { /* Retry migration next session if storage is unavailable. */ }
+      try {
+        host.storage.removeItem(STORAGE_CUSTOM_COMMANDS);
+      } catch {
+        /* Retry migration next session if storage is unavailable. */
+      }
     }
   }
 
@@ -200,16 +219,33 @@ export function createBatchCommander(host: BatchCommanderHost) {
       includedBatchSetup = (async () => {
         if (!host.isConnected()) throw new Error('Connect the native backend to read Included Batches.');
         const plugins = (await readOfficialPluginLoadOrder())?.plugins;
-        const defaults = host.samples.flatMap(sample => {
-          try { return [{name:sample.name, previousName:sample.previousName??'', commands:prepareSampleCommands(sample, plugins) + (sample.plugin ? '\n# CCC plugin: ' + sample.plugin + '\n' : '')}]; }
-          catch { return []; }
+        const defaults = host.samples.flatMap((sample) => {
+          try {
+            return [
+              {
+                name: sample.name,
+                previousName: sample.previousName ?? '',
+                commands: prepareSampleCommands(sample, plugins) + (sample.plugin ? '\n# CCC plugin: ' + sample.plugin + '\n' : ''),
+              },
+            ];
+          } catch {
+            return [];
+          }
         });
-        const reply = await host.request<{ok:boolean;directory:string;entries:Array<{name:string;file:string;commandCount:number}>}>('console.command-center.includedBatch', {samples:defaults});
-        if (!reply?.ok || !reply.directory) throw new Error('Could not prepare Included Batches. Update the native DLL and restart Starfield.');
+        const reply = await host.request<{
+          ok: boolean;
+          directory: string;
+          entries: Array<{ name: string; file: string; commandCount: number }>;
+        }>('console.command-center.includedBatch', { samples: defaults });
+        if (!reply?.ok || !reply.directory)
+          throw new Error('Could not prepare Included Batches. Update the native DLL and restart Starfield.');
         includedBatchDirectory = reply.directory;
         includedBatchEntries = reply.entries ?? [];
         renderNavigation();
-      })().catch(error => { includedBatchSetup = null; throw error; });
+      })().catch((error) => {
+        includedBatchSetup = null;
+        throw error;
+      });
     }
     await includedBatchSetup;
   }
@@ -222,7 +258,10 @@ export function createBatchCommander(host: BatchCommanderHost) {
     }
     commandBatchesLoading = true;
     if (host.isActive()) renderCustomPanel();
-    setStatus(migrateLegacy ? 'Loading command-batch files and migrating existing saves...' : 'Refreshing command-batch files...', 'working');
+    setStatus(
+      migrateLegacy ? 'Loading command-batch files and migrating existing saves...' : 'Refreshing command-batch files...',
+      'working',
+    );
     try {
       const legacyBatches = migrateLegacy ? readSavedCustomCommands().map(({ name, commands }) => ({ name, commands })) : [];
       const reply = await host.request<CommandBatchListReply>('console.command-center.commandBatchList', { legacyBatches });
@@ -232,7 +271,10 @@ export function createBatchCommander(host: BatchCommanderHost) {
       await ensureIncludedBatchFiles(true);
       const warning = reply.warnings?.[0];
       const migrated = reply.migrated ? ` Migrated ${reply.migrated} existing ${reply.migrated === 1 ? 'batch' : 'batches'}.` : '';
-      setStatus(warning ? `Loaded ${reply.entries.length} batch files. ${warning}` : `Loaded ${reply.entries.length} batch files.${migrated}`, warning ? 'error' : 'success');
+      setStatus(
+        warning ? `Loaded ${reply.entries.length} batch files. ${warning}` : `Loaded ${reply.entries.length} batch files.${migrated}`,
+        warning ? 'error' : 'success',
+      );
     } catch (error) {
       setStatus(`Could not refresh command-batch files: ${describe(error)}`, 'error');
     } finally {
@@ -246,11 +288,12 @@ export function createBatchCommander(host: BatchCommanderHost) {
   function renderCustomPanel(): void {
     customHighlightCleanup?.();
     customHighlightCleanup = undefined;
-    const savedEntries = savedCustomCommands.map((entry) => {
-      const commands = parseBatchCommands(entry.commands);
-      const invalid = entry.valid === false;
-      const runsOnLoad = commandBatchAutoRunNames.has(entry.name.toLowerCase());
-      return `
+    const savedEntries = savedCustomCommands
+      .map((entry) => {
+        const commands = parseBatchCommands(entry.commands);
+        const invalid = entry.valid === false;
+        const runsOnLoad = commandBatchAutoRunNames.has(entry.name.toLowerCase());
+        return `
         <article class="custom-saved-entry${invalid ? ' is-invalid' : ''}">
           <div class="custom-saved-entry-copy">
             <strong>${escapeHtml(entry.name)}</strong>
@@ -263,7 +306,8 @@ export function createBatchCommander(host: BatchCommanderHost) {
             <button class="osf-btn osf-btn--sm osf-btn--ghost" type="button" data-custom-delete="${escapeHtml(entry.id)}">Delete</button>
           </div>
         </article>`;
-    }).join('');
+      })
+      .join('');
 
     customPanel.innerHTML = `
     <section class="custom-card osf-card">
@@ -319,7 +363,7 @@ export function createBatchCommander(host: BatchCommanderHost) {
             <button class="osf-btn osf-btn--sm" type="submit"${commandBatchesLoading ? ' disabled' : ''}>Save .txt File</button>
           </form>
           <div class="custom-saved-list">
-            ${savedEntries || `<div class="custom-saved-empty">${commandBatchesLoading?loadingRingHtml():''}<strong>${commandBatchesLoading ? 'Loading batch files...' : 'No batch files found'}</strong><span>${commandBatchesLoading ? 'Reading the user-owned CCC folder.' : 'Create a .txt file here or save the current batch.'}</span></div>`}
+            ${savedEntries || `<div class="custom-saved-empty">${commandBatchesLoading ? loadingRingHtml() : ''}<strong>${commandBatchesLoading ? 'Loading batch files...' : 'No batch files found'}</strong><span>${commandBatchesLoading ? 'Reading the user-owned CCC folder.' : 'Create a .txt file here or save the current batch.'}</span></div>`}
           </div>
         </aside>
       </div>
@@ -340,7 +384,9 @@ export function createBatchCommander(host: BatchCommanderHost) {
         customCommandDraft = input.value;
         updateCustomCommandLineNumbers(input, lineNumbers);
       });
-      input.addEventListener('scroll', () => { syncCustomCommandLineNumbers(input, lineNumbers); });
+      input.addEventListener('scroll', () => {
+        syncCustomCommandLineNumbers(input, lineNumbers);
+      });
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         const commands = parseBatchCommands(input.value);
@@ -363,7 +409,9 @@ export function createBatchCommander(host: BatchCommanderHost) {
       });
     }
     if (nameInput instanceof HTMLInputElement) {
-      nameInput.addEventListener('input', () => { customCommandDraftName = nameInput.value; });
+      nameInput.addEventListener('input', () => {
+        customCommandDraftName = nameInput.value;
+      });
     }
 
     customPanel.querySelector<HTMLButtonElement>('[data-custom-clear]')?.addEventListener('click', () => {
@@ -405,7 +453,10 @@ export function createBatchCommander(host: BatchCommanderHost) {
           return;
         }
         try {
-          const reply = await host.request<CommandBatchMutationReply>('console.command-center.commandBatchSave', { name, content: input.value });
+          const reply = await host.request<CommandBatchMutationReply>('console.command-center.commandBatchSave', {
+            name,
+            content: input.value,
+          });
           if (!reply?.ok) throw new Error('Native backend did not confirm the saved file.');
           setStatus(`${existingIndex >= 0 ? 'Updated' : 'Saved'} ${name}.txt in the user Command Batches folder.`, 'success');
           customCommandDraftName = name;
@@ -430,11 +481,14 @@ export function createBatchCommander(host: BatchCommanderHost) {
         if (!reply?.ok) throw new Error('Native backend did not confirm the Auto Run setting.');
         applyCommandBatchAutoRunReply(reply);
         const selectedCount = commandBatchAutoRunNames.size;
-        setStatus(enabled
-          ? selectedCount
-            ? `Auto-Run enabled. ${selectedCount} batch file${selectedCount === 1 ? '' : 's'} will run ${commandBatchAutoRunDelaySeconds} seconds after a save loads.`
-            : 'Auto-Run enabled. Select On Load beside at least one batch file.'
-          : 'Auto-Run disabled. No batch files will run when a save loads.', 'success');
+        setStatus(
+          enabled
+            ? selectedCount
+              ? `Auto-Run enabled. ${selectedCount} batch file${selectedCount === 1 ? '' : 's'} will run ${commandBatchAutoRunDelaySeconds} seconds after a save loads.`
+              : 'Auto-Run enabled. Select On Load beside at least one batch file.'
+            : 'Auto-Run disabled. No batch files will run when a save loads.',
+          'success',
+        );
         renderCustomPanel();
         customPanel.querySelector<HTMLButtonElement>('[data-custom-auto-run-master]')?.focus({ preventScroll: true });
       } catch (error) {
@@ -448,12 +502,18 @@ export function createBatchCommander(host: BatchCommanderHost) {
         if (!entry || !host.isConnected()) return;
         const enabled = !commandBatchAutoRunNames.has(entry.name.toLowerCase());
         try {
-          const reply = await host.request<CommandBatchAutoRunReply>('console.command-center.commandBatchAutoRunBatch', { name: entry.name, enabled });
+          const reply = await host.request<CommandBatchAutoRunReply>('console.command-center.commandBatchAutoRunBatch', {
+            name: entry.name,
+            enabled,
+          });
           if (!reply?.ok) throw new Error('Native backend did not confirm the batch Auto Run setting.');
           applyCommandBatchAutoRunReply(reply);
-          setStatus(enabled
-            ? `${entry.name} will run after a save loads${commandBatchAutoRunEnabled ? '.' : ' once Auto-Run is turned on.'}`
-            : `${entry.name} will no longer run after a save loads.`, 'success');
+          setStatus(
+            enabled
+              ? `${entry.name} will run after a save loads${commandBatchAutoRunEnabled ? '.' : ' once Auto-Run is turned on.'}`
+              : `${entry.name} will no longer run after a save loads.`,
+            'success',
+          );
           renderCustomPanel();
           customPanel.querySelector<HTMLButtonElement>(`[data-custom-auto-run="${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true });
         } catch (error) {
@@ -545,13 +605,20 @@ export function createBatchCommander(host: BatchCommanderHost) {
   }
 
   async function loadIncluded(name: string): Promise<void> {
-    const request = ++customSampleRequest, previousDraft = customCommandDraft;
+    const request = ++customSampleRequest,
+      previousDraft = customCommandDraft;
     try {
       await ensureIncludedBatchFiles();
-      const reply = await host.request<{ok:boolean;entry?:{commands:string}}>('console.command-center.includedBatch', {name});
-      if (!reply?.ok || typeof reply.entry?.commands !== 'string') throw new Error('Included file is missing or unreadable. Check the Included Batches folder.');
+      const reply = await host.request<{ ok: boolean; entry?: { commands: string } }>('console.command-center.includedBatch', { name });
+      if (!reply?.ok || typeof reply.entry?.commands !== 'string')
+        throw new Error('Included file is missing or unreadable. Check the Included Batches folder.');
       const content = reply.entry.commands;
-      const sample = host.samples.find(entry => entry.name === name) ?? host.samples.find(entry => entry.plugin && (content.includes('# CCC plugin: ' + entry.plugin) || content.includes('; CCC plugin: ' + entry.plugin)));
+      const sample =
+        host.samples.find((entry) => entry.name === name) ??
+        host.samples.find(
+          (entry) =>
+            entry.plugin && (content.includes('# CCC plugin: ' + entry.plugin) || content.includes('; CCC plugin: ' + entry.plugin)),
+        );
       const plugins = sample?.plugin ? (await readOfficialPluginLoadOrder())?.plugins : undefined;
       if (request !== customSampleRequest || !host.isActive() || customCommandDraft !== previousDraft) return;
       customCommandDraft = sample ? prepareSampleCommands(sample, plugins, content) : content;
@@ -567,9 +634,13 @@ export function createBatchCommander(host: BatchCommanderHost) {
   return {
     render: renderCustomPanel,
     refresh: refreshCommandBatches,
-    refreshIfNeeded: (): void => { if (!commandBatchesLoaded) void refreshCommandBatches(true); },
+    refreshIfNeeded: (): void => {
+      if (!commandBatchesLoaded) void refreshCommandBatches(true);
+    },
     /** Opening the page rereads files, migrating browser-stored batches the first time. */
-    open: (): void => { void refreshCommandBatches(!commandBatchesLoaded); },
+    open: (): void => {
+      void refreshCommandBatches(!commandBatchesLoaded);
+    },
     importAutoRunReports: importCommandBatchAutoRunReports,
     loadIncluded,
     includedEntries: () => includedBatchEntries,

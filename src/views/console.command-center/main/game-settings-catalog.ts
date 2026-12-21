@@ -38,8 +38,24 @@ export function gameSettingGroup(entry: GameSettingEntry): string {
 }
 
 export function gameSettingMatches(entry: GameSettingEntry, query: string): boolean {
-  const text = [entry.name, entry.category, entry.type, entry.formId ?? '', gameSettingGroup(entry), entry.dlcSource ?? '', entry.scope ?? '', entry.auditStatus ?? ''].join(' ').toLowerCase();
-  return query.toLowerCase().trim().split(/\s+/).filter(Boolean).every(term => text.includes(term));
+  const text = [
+    entry.name,
+    entry.category,
+    entry.type,
+    entry.formId ?? '',
+    gameSettingGroup(entry),
+    entry.dlcSource ?? '',
+    entry.scope ?? '',
+    entry.auditStatus ?? '',
+  ]
+    .join(' ')
+    .toLowerCase();
+  return query
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => text.includes(term));
 }
 
 export function gameSettingInspectCommand(entry: GameSettingEntry): string {
@@ -51,12 +67,17 @@ export function gameSettingWriteCommand(entry: GameSettingEntry, raw: string | n
   gameSettingInspectCommand(entry);
   if (!gameSettingWritable(entry)) throw new Error('This setting is reference-only; numeric changes are not supported.');
   const text = String(raw).trim();
-  if (entry.type === 'String' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) throw new Error('Enter a numeric value for this setting.');
+  if (entry.type === 'String' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text))
+    throw new Error('Enter a numeric value for this setting.');
   const value = Number(text);
   if (!Number.isFinite(value)) throw new Error('Enter a finite numeric value.');
   if (entry.type === 'Boolean' && value !== 0 && value !== 1) throw new Error('Boolean settings use 0 (Off) or 1 (On).');
   const unsigned = entry.type === 'Unsigned Integer' || entry.type === 'Unsigned Int';
-  if ((unsigned || entry.type === 'Integer') && (!Number.isInteger(value) || value < (unsigned ? 0 : -2147483648) || value > (unsigned ? 4294967295 : 2147483647))) throw new Error('Enter a whole number within this setting’s range.');
+  if (
+    (unsigned || entry.type === 'Integer') &&
+    (!Number.isInteger(value) || value < (unsigned ? 0 : -2147483648) || value > (unsigned ? 4294967295 : 2147483647))
+  )
+    throw new Error('Enter a whole number within this setting’s range.');
   return `setgs ${entry.name} ${value}`;
 }
 
@@ -67,5 +88,10 @@ export function gameSettingResetValue(entry: GameSettingEntry): number | null {
   const raw = entry.masterValue ?? entry.engineValue ?? (entry.dlcSource ? null : entry.referenceValue);
   if (raw === null || String(raw).trim() === '') return null;
   const value = Number(raw);
-  try { gameSettingWriteCommand(entry, value); return value; } catch { return null; }
+  try {
+    gameSettingWriteCommand(entry, value);
+    return value;
+  } catch {
+    return null;
+  }
 }

@@ -748,7 +748,7 @@ function renderNavigation(): void {
       .filter((category) => category.value !== 'all')
       .filter((category) => visibleIdCategory(category.value, uiPreferences.advanced))
       .map((category) => ({ category, count: idBrowserCategoryCount(category.value) }))
-      .filter(({ category, count }) => count > 0)
+      .filter(({ count }) => count > 0)
       .map(({ category, count }) => sidebarCategoryButton('id', category.value, category.label, count, idBrowserCategory === category.value))
       .join('');
     categoryContent = builtInCategories;
@@ -1460,7 +1460,7 @@ function validateCommand(command: CommandDefinition): string | null {
   return null;
 }
 
-function pickerSearchText(picker: ReferenceIdPicker, option: ReferenceIdPicker['options'][number]): string {
+function pickerSearchText(_picker: ReferenceIdPicker, option: ReferenceIdPicker['options'][number]): string {
   return [option.label, option.value, option.detail ?? '', ...(option.keywords ?? [])].join(' ').toLowerCase();
 }
 

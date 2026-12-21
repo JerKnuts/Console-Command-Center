@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml } from '../src/views/console.command-center/main/html.ts';
-import { createResultsView, extractResultIds, inventoryResultsHtml, parseInventoryResults } from '../src/views/console.command-center/main/results-window.ts';
+import {
+  createResultsView,
+  extractResultIds,
+  inventoryResultsHtml,
+  parseInventoryResults,
+} from '../src/views/console.command-center/main/results-window.ts';
 
 const inventory = [
   'CCC_INVENTORY_V1',
@@ -13,10 +18,25 @@ const inventory = [
 
 function view() {
   const elements = {
-    dialog: { open: false, opened: 0, showModal() { this.open = true; this.opened += 1; } },
-    title: {}, command: {}, status: { dataset: {}, setAttribute() {}, prepend() {} }, idActions: {}, output: {},
-    inventoryToolbar: {}, inventorySearch: { value: 'old search' }, inventorySearchClear: {}, inventorySort: { value: 'count' },
-    inventory: {}, footer: {},
+    dialog: {
+      open: false,
+      opened: 0,
+      showModal() {
+        this.open = true;
+        this.opened += 1;
+      },
+    },
+    title: {},
+    command: {},
+    status: { dataset: {}, setAttribute() {}, prepend() {} },
+    idActions: {},
+    output: {},
+    inventoryToolbar: {},
+    inventorySearch: { value: 'old search' },
+    inventorySearchClear: {},
+    inventorySort: { value: 'count' },
+    inventory: {},
+    footer: {},
   };
   return { elements, ...createResultsView(elements, { createSpinner: () => ({}), syncSearchClear() {} }) };
 }

@@ -1,4 +1,4 @@
-import {throwableKind} from './throwables.ts';
+import { throwableKind } from './throwables.ts';
 import type { IdCatalogEntry } from './id-catalog';
 import { modDisplayName } from './mod-display-names.ts';
 
@@ -58,16 +58,38 @@ export type ModCatalogReply = {
 };
 
 export function modRecordCategory(record: { type: string; category: string; label: string; editorId?: string }): string {
-  if(throwableKind(record))return 'Throwables';
-  if (['Books','Books & Notes','Notes','Text Slates','Image Slates'].includes(record.category)) return 'Books / Notes';
+  if (throwableKind(record)) return 'Throwables';
+  if (['Books', 'Books & Notes', 'Notes', 'Text Slates', 'Image Slates'].includes(record.category)) return 'Books / Notes';
   if (record.type.toUpperCase() === 'ARMO') return 'Armor / Apparel';
   if (record.type.toUpperCase() !== 'GBFM') return record.category;
   const editorId = (record.editorId ?? '').toLowerCase();
-  const partTokens = ['engine', 'gravdrive', 'grav_drive', 'reactor', 'shield', 'fueltank', 'fuel_tank', 'lander',
-    'weapon', 'cockpit', 'docker', 'cargo', 'hab', 'landingbay', 'landing_bay', 'landinggear', 'landing_gear',
-    'structural', 'ship_part', 'shipmodule'];
-  const isSupportingRecord = editorId.includes('shiptemplate') || editorId.includes('ship_template') ||
-    editorId.includes('shipblueprint') || editorId.includes('ship_blueprint') ||
+  const partTokens = [
+    'engine',
+    'gravdrive',
+    'grav_drive',
+    'reactor',
+    'shield',
+    'fueltank',
+    'fuel_tank',
+    'lander',
+    'weapon',
+    'cockpit',
+    'docker',
+    'cargo',
+    'hab',
+    'landingbay',
+    'landing_bay',
+    'landinggear',
+    'landing_gear',
+    'structural',
+    'ship_part',
+    'shipmodule',
+  ];
+  const isSupportingRecord =
+    editorId.includes('shiptemplate') ||
+    editorId.includes('ship_template') ||
+    editorId.includes('shipblueprint') ||
+    editorId.includes('ship_blueprint') ||
     partTokens.some((token) => editorId.includes(token));
   const isCompleteShip = !isSupportingRecord && (editorId.includes('spaceship') || /(^|_)ship_/.test(editorId));
   return isCompleteShip ? 'Ships' : 'Ship Parts & Other Forms';
@@ -89,7 +111,11 @@ export function normalizeModCatalogs(reply: ModCatalogReply): ModCatalogSummary[
       detail: record.detail,
       editorId: record.editorId,
       ...(record.type.toUpperCase() === 'QUST' && Array.isArray(record.questStages)
-        ? { questStages: [...new Set(record.questStages.filter((stage) => Number.isInteger(stage) && stage >= 0 && stage <= 65535))].sort((a, b) => a - b) }
+        ? {
+            questStages: [...new Set(record.questStages.filter((stage) => Number.isInteger(stage) && stage >= 0 && stage <= 65535))].sort(
+              (a, b) => a - b,
+            ),
+          }
         : {}),
       ...(record.type.toUpperCase() === 'QUST' && record.questStagesError ? { questStagesError: record.questStagesError } : {}),
       keywords: [...new Set([displayName, catalog.name!, catalog.plugin!, record.localFormId, record.editorId ?? ''].filter(Boolean))],
@@ -100,19 +126,21 @@ export function normalizeModCatalogs(reply: ModCatalogReply): ModCatalogSummary[
       pluginKind,
       available: true,
     }));
-    return [{
-      key,
-      name: displayName,
-      plugin: catalog.plugin,
-      pluginKind,
-      file: catalog.file,
-      entries,
-      recordsLoaded: catalog.recordsLoaded !== false,
-      reportedCount: Number(catalog.count) || entries.length,
-      cached: catalog.cached === true,
-      skipped: Number(catalog.skipped) || 0,
-      errors: Array.isArray(catalog.errors) ? catalog.errors.filter((item): item is string => typeof item === 'string') : [],
-      officialCreation,
-    }];
+    return [
+      {
+        key,
+        name: displayName,
+        plugin: catalog.plugin,
+        pluginKind,
+        file: catalog.file,
+        entries,
+        recordsLoaded: catalog.recordsLoaded !== false,
+        reportedCount: Number(catalog.count) || entries.length,
+        cached: catalog.cached === true,
+        skipped: Number(catalog.skipped) || 0,
+        errors: Array.isArray(catalog.errors) ? catalog.errors.filter((item): item is string => typeof item === 'string') : [],
+        officialCreation,
+      },
+    ];
   });
 }

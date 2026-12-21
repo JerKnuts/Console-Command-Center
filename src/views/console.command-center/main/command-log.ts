@@ -57,17 +57,22 @@ export function createCommandLog(host: CommandLogHost) {
     try {
       const parsed = JSON.parse(storage.getItem(STORAGE_ACTIVITY) ?? '[]');
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter((entry): entry is ActivityEntry => {
-        if (!entry || typeof entry !== 'object') return false;
-        const value = entry as Partial<ActivityEntry>;
-        return typeof value.id === 'string'
-          && typeof value.timestamp === 'number'
-          && typeof value.command === 'string'
-          && typeof value.label === 'string'
-          && typeof value.category === 'string'
-          && (value.outcome === 'success' || value.outcome === 'error')
-          && typeof value.message === 'string';
-      }).slice(0, MAX_ACTIVITY).map(entry => ({ ...entry, item: readActivityItem(entry.item) }));
+      return parsed
+        .filter((entry): entry is ActivityEntry => {
+          if (!entry || typeof entry !== 'object') return false;
+          const value = entry as Partial<ActivityEntry>;
+          return (
+            typeof value.id === 'string' &&
+            typeof value.timestamp === 'number' &&
+            typeof value.command === 'string' &&
+            typeof value.label === 'string' &&
+            typeof value.category === 'string' &&
+            (value.outcome === 'success' || value.outcome === 'error') &&
+            typeof value.message === 'string'
+          );
+        })
+        .slice(0, MAX_ACTIVITY)
+        .map((entry) => ({ ...entry, item: readActivityItem(entry.item) }));
     } catch {
       return [];
     }
@@ -115,7 +120,9 @@ export function createCommandLog(host: CommandLogHost) {
   }
 
   function renderPanel(): void {
-    const entries = activityLog.map((entry) => `
+    const entries = activityLog
+      .map(
+        (entry) => `
     <article class="activity-entry activity-entry--${entry.outcome}" data-activity-id="${escapeHtml(entry.id)}" tabindex="0">
       <div class="activity-entry-head">
         <div>
@@ -127,13 +134,17 @@ export function createCommandLog(host: CommandLogHost) {
       </div>
       <code class="activity-command">${escapeHtml(entry.command)}</code>
       ${entry.item ? `<button class="osf-btn osf-btn--sm" type="button" data-open-activity-item="${escapeHtml(entry.id)}" aria-label="${activityItemIsTeleport(entry.item) ? 'Teleport to' : 'Open item'}: ${escapeHtml(entry.item.label)}">${activityItemIsTeleport(entry.item) ? 'Teleport Here' : 'Open Item'}</button>` : ''}
-      ${entry.message.startsWith('Result:') || entry.outcome === 'error'
-        ? `<button class="osf-btn osf-btn--sm" type="button" data-show-result="${escapeHtml(entry.id)}">Open Results</button><p>${entry.outcome === 'error' ? 'Error details saved' : `${(entry.message.length - 'Result:'.length).toLocaleString()} characters saved`}</p>`
-        : entry.message !== `Executed: ${entry.command}`
-          ? `<p>${escapeHtml(entry.message)}</p>`
-          : ''}
+      ${
+        entry.message.startsWith('Result:') || entry.outcome === 'error'
+          ? `<button class="osf-btn osf-btn--sm" type="button" data-show-result="${escapeHtml(entry.id)}">Open Results</button><p>${entry.outcome === 'error' ? 'Error details saved' : `${(entry.message.length - 'Result:'.length).toLocaleString()} characters saved`}</p>`
+          : entry.message !== `Executed: ${entry.command}`
+            ? `<p>${escapeHtml(entry.message)}</p>`
+            : ''
+      }
     </article>
-  `).join('');
+  `,
+      )
+      .join('');
 
     panel.innerHTML = `
     <section class="activity-panel">
@@ -151,15 +162,21 @@ export function createCommandLog(host: CommandLogHost) {
     </section>
   `;
 
-    panel.querySelectorAll<HTMLButtonElement>('[data-open-activity-item]').forEach(button => {
-      button.addEventListener('click', () => { if (button.dataset.openActivityItem) void openItem(button.dataset.openActivityItem); });
+    panel.querySelectorAll<HTMLButtonElement>('[data-open-activity-item]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (button.dataset.openActivityItem) void openItem(button.dataset.openActivityItem);
+      });
     });
     panel.querySelectorAll<HTMLButtonElement>('[data-show-result]').forEach((button) => {
       button.addEventListener('click', () => {
         const entry = activityLog.find((candidate) => candidate.id === button.dataset.showResult);
-        if (entry) host.showResults(entry.label, entry.command,
-          entry.message.startsWith('Result:') ? entry.message.slice('Result:'.length).trim() : entry.message,
-          entry.outcome === 'error' ? 'error' : 'ready');
+        if (entry)
+          host.showResults(
+            entry.label,
+            entry.command,
+            entry.message.startsWith('Result:') ? entry.message.slice('Result:'.length).trim() : entry.message,
+            entry.outcome === 'error' ? 'error' : 'ready',
+          );
       });
     });
     panel.querySelector<HTMLButtonElement>('#clear-activity')?.addEventListener('click', () => {
@@ -171,16 +188,19 @@ export function createCommandLog(host: CommandLogHost) {
   }
 
   async function openItem(logId: string): Promise<void> {
-    const logged = activityLog.find(entry => entry.id === logId);
+    const logged = activityLog.find((entry) => entry.id === logId);
     if (!logged?.item || !host.isActive()) return;
     const token = ++openToken;
     const scrollTop = panel.querySelector<HTMLElement>('.activity-list')?.scrollTop ?? 0;
     host.setStatus(activityItemIsTeleport(logged.item) ? 'Preparing teleport…' : 'Opening item details…', 'working');
     await host.loadCatalog();
     let loadOrder: PluginLoadOrderReply | null = null;
-    try { loadOrder = await host.readLoadOrder(); }
-    catch { /* Saved details remain readable; unavailable owners have no ID actions. */ }
-    if (token !== openToken || !host.isActive() || !activityLog.some(entry => entry.id === logId)) return;
+    try {
+      loadOrder = await host.readLoadOrder();
+    } catch {
+      /* Saved details remain readable; unavailable owners have no ID actions. */
+    }
+    if (token !== openToken || !host.isActive() || !activityLog.some((entry) => entry.id === logId)) return;
     const entry = resolveActivityItem(logged.item, host.catalog(), loadOrder);
     if (activityItemIsTeleport(logged.item)) {
       if (!host.canTeleport(entry)) {
@@ -195,7 +215,12 @@ export function createCommandLog(host: CommandLogHost) {
     const selected = panel.querySelector<HTMLElement>('#id-browser-results .is-selected');
     selected?.scrollIntoView({ block: 'nearest' });
     (selected ?? panel.querySelector<HTMLElement>('[data-back-to-command-log]'))?.focus({ preventScroll: true });
-    host.setStatus(entry.available === false ? 'Saved item details opened. Its plugin could not be resolved; ID actions are disabled.' : `Opened ${entry.label} from Command Log.`, entry.available === false ? 'normal' : 'success');
+    host.setStatus(
+      entry.available === false
+        ? 'Saved item details opened. Its plugin could not be resolved; ID actions are disabled.'
+        : `Opened ${entry.label} from Command Log.`,
+      entry.available === false ? 'normal' : 'success',
+    );
   }
 
   function returnFromItem(): void {

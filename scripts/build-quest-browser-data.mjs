@@ -19,8 +19,11 @@ const [base, shatteredSpace, freeLanes, terranArmada] = await Promise.all([
 // New structural stages still come from the installed master extracts.
 const maintainedText = await readFile(outputPath, 'utf8').catch(() => '');
 const maintainedRecords = JSON.parse(maintainedText.match(/String\.raw`([\s\S]*?)`\)/)?.[1] ?? '[]');
-const maintained = new Map(maintainedRecords.filter((entry) => entry.source === 'Base Game' || entry.source === 'Shattered Space')
-  .map((entry) => [entry.source + ':' + (entry.localFormId ?? entry.questId.slice(-6)), entry]));
+const maintained = new Map(
+  maintainedRecords
+    .filter((entry) => entry.source === 'Base Game' || entry.source === 'Shattered Space')
+    .map((entry) => [entry.source + ':' + (entry.localFormId ?? entry.questId.slice(-6)), entry]),
+);
 
 const SOURCE_METADATA = {
   'Base Game': { plugin: 'Starfield.esm', pluginKind: 'full', requirement: null },
@@ -34,7 +37,12 @@ function isSupportQuest(editorID, name, hasLocalizedName) {
   if (/^SFTER_/i.test(editorID) && /ActorConversations|AudioLogs/i.test(editorID)) return true;
   if (/^\s*\[[^\]]+\]\s*$/.test(name)) return true;
   const combined = `${editorID} ${name}`;
-  if (/(?:^|[_\s-])(always[ _-]?on|support|holder|debug|patch|enabler|template|shell|spawn[ _-]?manager|tracker[ _-]?quest|showcase[ _-]?quest|master[ _-]?quest|scene|dialogue)(?:s|$|[_\s-])/i.test(combined)) return true;
+  if (
+    /(?:^|[_\s-])(always[ _-]?on|support|holder|debug|patch|enabler|template|shell|spawn[ _-]?manager|tracker[ _-]?quest|showcase[ _-]?quest|master[ _-]?quest|scene|dialogue)(?:s|$|[_\s-])/i.test(
+      combined,
+    )
+  )
+    return true;
   const normalized = editorID.replace(/^(?:SFBGS[0-9A-F]+_|SFTER_)/i, '');
   return /^(?:Dialogue|HV_|Council_)/i.test(normalized);
 }
@@ -56,24 +64,23 @@ function cleanName(record) {
 
 function convert(records, source) {
   const metadata = SOURCE_METADATA[source];
-  return records.quests
-    .map((record) => {
-      const reviewed = maintained.get(source + ':' + record.formID.slice(-6));
-      const name = reviewed?.quest ?? cleanName(record);
-      return {
-        quest: name,
-        editorId: record.editorID,
-        questId: record.formID,
-        stages: record.stages,
-        source,
-        requirement: metadata.requirement,
-        category: reviewed?.category ?? categoryFor(record.editorID, name, Boolean(record.name)),
-        internal: reviewed?.internal ?? isSupportQuest(record.editorID, name, Boolean(record.name)),
-        plugin: metadata.plugin,
-        pluginKind: metadata.pluginKind,
-        localFormId: record.formID.slice(-6),
-      };
-    });
+  return records.quests.map((record) => {
+    const reviewed = maintained.get(source + ':' + record.formID.slice(-6));
+    const name = reviewed?.quest ?? cleanName(record);
+    return {
+      quest: name,
+      editorId: record.editorID,
+      questId: record.formID,
+      stages: record.stages,
+      source,
+      requirement: metadata.requirement,
+      category: reviewed?.category ?? categoryFor(record.editorID, name, Boolean(record.name)),
+      internal: reviewed?.internal ?? isSupportQuest(record.editorID, name, Boolean(record.name)),
+      plugin: metadata.plugin,
+      pluginKind: metadata.pluginKind,
+      localFormId: record.formID.slice(-6),
+    };
+  });
 }
 
 const categoryOrder = [
@@ -125,13 +132,19 @@ export const QUEST_BROWSER_CATEGORIES = ${JSON.stringify(categoryOrder)} as cons
 `;
 
 await writeFile(outputPath, output, 'utf8');
-console.log(JSON.stringify({
-  output: outputPath,
-  quests: quests.length,
-  stages: quests.reduce((total, quest) => total + quest.stages.length, 0),
-  baseGame: quests.filter((quest) => quest.source === 'Base Game').length,
-  shatteredSpace: quests.filter((quest) => quest.source === 'Shattered Space').length,
-  freeLanes: quests.filter((quest) => quest.source === 'Free Lanes').length,
-  terranArmada: quests.filter((quest) => quest.source === 'Terran Armada').length,
-  internal: quests.filter((quest) => quest.internal).length,
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      output: outputPath,
+      quests: quests.length,
+      stages: quests.reduce((total, quest) => total + quest.stages.length, 0),
+      baseGame: quests.filter((quest) => quest.source === 'Base Game').length,
+      shatteredSpace: quests.filter((quest) => quest.source === 'Shattered Space').length,
+      freeLanes: quests.filter((quest) => quest.source === 'Free Lanes').length,
+      terranArmada: quests.filter((quest) => quest.source === 'Terran Armada').length,
+      internal: quests.filter((quest) => quest.internal).length,
+    },
+    null,
+    2,
+  ),
+);

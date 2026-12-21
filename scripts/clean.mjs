@@ -15,4 +15,6 @@ for (const name of generatedPaths) {
   console.log(`Removed generated path: ${name}`);
 }
 
-console.log('Cleanup complete. Compiled output, artifacts, .osfui/local.json, dependencies, source, tests, and Git history were preserved.');
+console.log(
+  'Cleanup complete. Compiled output, artifacts, .osfui/local.json, dependencies, source, tests, and Git history were preserved.',
+);

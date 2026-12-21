@@ -19,8 +19,14 @@ for (const [name, pattern] of [
 }
 if (!(await read('README.md')).includes(`Current release: v${version}`)) throw new Error('README release version differs.');
 // Local Markdown links must survive documentation consolidation and packaging.
-const markdown = ['README.md', 'CHANGELOG.md', 'COMMAND_CATALOG.md', 'RELEASE_VALIDATION.md', 'THIRD_PARTY_NOTICES.md',
-  ...(await readdir(resolve(root, 'docs'))).filter(name => name.endsWith('.md')).map(name => `docs/${name}`)];
+const markdown = [
+  'README.md',
+  'CHANGELOG.md',
+  'COMMAND_CATALOG.md',
+  'RELEASE_VALIDATION.md',
+  'THIRD_PARTY_NOTICES.md',
+  ...(await readdir(resolve(root, 'docs'))).filter((name) => name.endsWith('.md')).map((name) => `docs/${name}`),
+];
 let links = 0;
 for (const name of markdown) {
   for (const match of (await read(name)).matchAll(/!?\[[^\]\n]*\]\(([^)\s]+)(?:\s+"[^"\n]*")?\)/g)) {
@@ -29,7 +35,11 @@ for (const name of markdown) {
     const path = resolve(root, dirname(name), decodeURIComponent(target.split('#')[0]));
     const rel = relative(root, path);
     if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(`Documentation link leaves source: ${name}: ${target}`);
-    try { await access(path); } catch { throw new Error(`Broken documentation link: ${name}: ${target}`); }
+    try {
+      await access(path);
+    } catch {
+      throw new Error(`Broken documentation link: ${name}: ${target}`);
+    }
     links++;
   }
 }

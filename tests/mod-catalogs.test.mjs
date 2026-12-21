@@ -79,7 +79,10 @@ test('one manual Scan Mods action discovers mods, captures IDs, and sorts the se
 });
 
 test('Mod Browser navigation reports the cached ID total instead of the mod count', () => {
-  assert.match(browserSource, /modCount\.textContent = modCatalogs\.reduce\(\(total, catalog\) => total \+ catalog\.entries\.length, 0\)\.toLocaleString\(\)/);
+  assert.match(
+    browserSource,
+    /modCount\.textContent = modCatalogs\.reduce\(\(total, catalog\) => total \+ catalog\.entries\.length, 0\)\.toLocaleString\(\)/,
+  );
   assert.doesNotMatch(browserSource, /modCount\.textContent = modCatalogs\.length\.toLocaleString\(\)/);
 });
 
@@ -124,19 +127,53 @@ test('Mod Browser distinguishes complete ships from templates and ship component
     ok: true,
     directory: 'Data',
     totalRecords: 4,
-    catalogs: [{
-      file: 'darkstar.esm', loaded: true, name: 'DarkStar', plugin: 'darkstar.esm',
-      records: [
-        { label: 'Interceptor', value: '58001000', localFormId: '1000', type: 'GBFM', category: 'Ships & Base Forms', editorId: 'DarkStar_Ship_Interceptor_Mk01' },
-        { label: 'Template', value: '58001001', localFormId: '1001', type: 'GBFM', category: 'Ships & Base Forms', editorId: '_DarkStarShipTemplate' },
-        { label: 'Reactor', value: '58001002', localFormId: '1002', type: 'GBFM', category: 'Ships & Base Forms', editorId: 'SMC_Reactor_DarkStar' },
-        { label: 'Engine', value: '58001003', localFormId: '1003', type: 'GBFM', category: 'Ships & Base Forms', editorId: 'DarkStar_Ship_Engine_Mk01' },
-      ],
-    }],
+    catalogs: [
+      {
+        file: 'darkstar.esm',
+        loaded: true,
+        name: 'DarkStar',
+        plugin: 'darkstar.esm',
+        records: [
+          {
+            label: 'Interceptor',
+            value: '58001000',
+            localFormId: '1000',
+            type: 'GBFM',
+            category: 'Ships & Base Forms',
+            editorId: 'DarkStar_Ship_Interceptor_Mk01',
+          },
+          {
+            label: 'Template',
+            value: '58001001',
+            localFormId: '1001',
+            type: 'GBFM',
+            category: 'Ships & Base Forms',
+            editorId: '_DarkStarShipTemplate',
+          },
+          {
+            label: 'Reactor',
+            value: '58001002',
+            localFormId: '1002',
+            type: 'GBFM',
+            category: 'Ships & Base Forms',
+            editorId: 'SMC_Reactor_DarkStar',
+          },
+          {
+            label: 'Engine',
+            value: '58001003',
+            localFormId: '1003',
+            type: 'GBFM',
+            category: 'Ships & Base Forms',
+            editorId: 'DarkStar_Ship_Engine_Mk01',
+          },
+        ],
+      },
+    ],
   });
-  assert.deepEqual(catalogs[0].entries.map((entry) => entry.category), [
-    'Ships', 'Ship Parts & Other Forms', 'Ship Parts & Other Forms', 'Ship Parts & Other Forms',
-  ]);
+  assert.deepEqual(
+    catalogs[0].entries.map((entry) => entry.category),
+    ['Ships', 'Ship Parts & Other Forms', 'Ship Parts & Other Forms', 'Ship Parts & Other Forms'],
+  );
   assert.equal(catalogs[0].name, 'DarkStar - Total Gameplay Overhaul');
   assert.match(browserSource, /'Ships', 'Ship Parts & Other Forms'/);
 });
@@ -162,30 +199,74 @@ test('native catalog replies become searchable mod entries with source metadata'
     ok: true,
     directory: 'Data/SFSE/Plugins/ConsoleCommandCenter/catalogs',
     totalRecords: 1,
-    catalogs: [{
-      file: 'example.json', loaded: true, name: 'Example Arsenal', plugin: 'ExampleArsenal.esm', pluginKind: 'small',
-      records: [{ label: 'Example Rifle', value: 'FE042800', localFormId: '800', type: 'weap', category: 'Weapons', editorId: 'Example_Rifle' }],
-    }],
+    catalogs: [
+      {
+        file: 'example.json',
+        loaded: true,
+        name: 'Example Arsenal',
+        plugin: 'ExampleArsenal.esm',
+        pluginKind: 'small',
+        records: [
+          { label: 'Example Rifle', value: 'FE042800', localFormId: '800', type: 'weap', category: 'Weapons', editorId: 'Example_Rifle' },
+        ],
+      },
+    ],
   });
   assert.equal(catalogs.length, 1);
   assert.equal(catalogs[0].pluginKind, 'small');
   assert.equal(catalogs[0].recordsLoaded, true);
   assert.equal(catalogs[0].reportedCount, 1);
   assert.deepEqual(catalogs[0].entries[0], {
-    label: 'Example Rifle', value: 'FE042800', type: 'WEAP', category: 'Weapons', detail: undefined,
-    editorId: 'Example_Rifle', keywords: ['Example Arsenal', 'ExampleArsenal.esm', '800', 'Example_Rifle'],
-    source: 'mod', sourceName: 'Example Arsenal', plugin: 'ExampleArsenal.esm', localFormId: '800', pluginKind:'small',available:true,
+    label: 'Example Rifle',
+    value: 'FE042800',
+    type: 'WEAP',
+    category: 'Weapons',
+    detail: undefined,
+    editorId: 'Example_Rifle',
+    keywords: ['Example Arsenal', 'ExampleArsenal.esm', '800', 'Example_Rifle'],
+    source: 'mod',
+    sourceName: 'Example Arsenal',
+    plugin: 'ExampleArsenal.esm',
+    localFormId: '800',
+    pluginKind: 'small',
+    available: true,
   });
 });
 
 test('mod quest stage lists preserve runtime IDs, sort unique valid stages, and retain empty lists', () => {
-  const catalogs = normalizeModCatalogs({ ok: true, directory: 'Data', totalRecords: 3, catalogs: [{
-    file: 'QuestMod.esm', loaded: true, name: 'Quest Mod', plugin: 'QuestMod.esm', pluginKind: 'small', records: [
-      { label: 'Quest A', value: 'FE123800', localFormId: '800', type: 'QUST', category: 'Quests', questStages: [100, 10, 0, 10, -1, 65536, 1.5] },
-      { label: 'Quest B', value: 'FE123801', localFormId: '801', type: 'QUST', category: 'Quests', questStages: [] },
-      { label: 'Quest C', value: 'FE123802', localFormId: '802', type: 'QUST', category: 'Quests', questStagesError: 'Truncated record' },
+  const catalogs = normalizeModCatalogs({
+    ok: true,
+    directory: 'Data',
+    totalRecords: 3,
+    catalogs: [
+      {
+        file: 'QuestMod.esm',
+        loaded: true,
+        name: 'Quest Mod',
+        plugin: 'QuestMod.esm',
+        pluginKind: 'small',
+        records: [
+          {
+            label: 'Quest A',
+            value: 'FE123800',
+            localFormId: '800',
+            type: 'QUST',
+            category: 'Quests',
+            questStages: [100, 10, 0, 10, -1, 65536, 1.5],
+          },
+          { label: 'Quest B', value: 'FE123801', localFormId: '801', type: 'QUST', category: 'Quests', questStages: [] },
+          {
+            label: 'Quest C',
+            value: 'FE123802',
+            localFormId: '802',
+            type: 'QUST',
+            category: 'Quests',
+            questStagesError: 'Truncated record',
+          },
+        ],
+      },
     ],
-  }] });
+  });
   assert.equal(catalogs[0].entries[0].value, 'FE123800');
   assert.deepEqual(catalogs[0].entries[0].questStages, [0, 10, 100]);
   assert.deepEqual(catalogs[0].entries[1].questStages, []);

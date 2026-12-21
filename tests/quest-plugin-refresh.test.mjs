@@ -15,20 +15,34 @@ test('native full-load-order requests do not require optional diagnostic fields'
   }
 });
 const functions = stripTypeScriptTypes(source.match(/^async function readOfficialPluginLoadOrder\b[\s\S]*?^}/m)[0]);
-const reply = { ok: true, plugins: [
-  { plugin: 'Starfield.esm', pluginKind: 'full', index: 0 },
-  { plugin: 'ShatteredSpace.esm', pluginKind: 'full', index: 6 },
-  { plugin: 'SFBGS00D.esm', pluginKind: 'full', index: 7 },
-  { plugin: 'SFBGS050.esm', pluginKind: 'full', index: 9 },
-] };
+const reply = {
+  ok: true,
+  plugins: [
+    { plugin: 'Starfield.esm', pluginKind: 'full', index: 0 },
+    { plugin: 'ShatteredSpace.esm', pluginKind: 'full', index: 6 },
+    { plugin: 'SFBGS00D.esm', pluginKind: 'full', index: 7 },
+    { plugin: 'SFBGS050.esm', pluginKind: 'full', index: 9 },
+  ],
+};
 function setup(request) {
-  const context = vm.createContext({ window: { osfui: { request } }, CONSOLE_COMMAND_CENTER_VERSION: 'test', officialLoadOrderLoading: null,
-    describe: String, recordDiagnostic() {} });
+  const context = vm.createContext({
+    window: { osfui: { request } },
+    CONSOLE_COMMAND_CENTER_VERSION: 'test',
+    officialLoadOrderLoading: null,
+    describe: String,
+    recordDiagnostic() {},
+  });
   vm.runInContext(functions, context);
   return context;
 }
 test('failed, absent, and empty startup lookups can retry after native connection', async () => {
-  for (const request of [undefined, async () => { throw Error('not ready'); }, async () => ({ ok: true, plugins: [] })]) {
+  for (const request of [
+    undefined,
+    async () => {
+      throw Error('not ready');
+    },
+    async () => ({ ok: true, plugins: [] }),
+  ]) {
     const c = setup(request);
     assert.equal(await c.readOfficialPluginLoadOrder(), null);
     assert.equal(c.officialLoadOrderLoading, null);

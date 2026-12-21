@@ -5,15 +5,33 @@ import { createBatchCommander } from '../src/views/console.command-center/main/b
 // A very small stand-in for the panel: elements are created per selector and
 // reset whenever the module redraws. Layout and focus still need a browser.
 class Element {
-  constructor(dataset = {}) { this.dataset = dataset; this.style = { setProperty() {} }; this.handlers = {}; this.value = ''; this.scrollTop = 0; }
-  addEventListener(type, handler) { this.handlers[type] = handler; }
-  fire(type) { return this.handlers[type]?.({ preventDefault() {} }); }
+  constructor(dataset = {}) {
+    this.dataset = dataset;
+    this.style = { setProperty() {} };
+    this.handlers = {};
+    this.value = '';
+    this.scrollTop = 0;
+  }
+  addEventListener(type, handler) {
+    this.handlers[type] = handler;
+  }
+  fire(type) {
+    return this.handlers[type]?.({ preventDefault() {} });
+  }
   focus() {}
-  closest() { return { style: { setProperty() {} }, querySelector: () => null }; }
+  closest() {
+    return { style: { setProperty() {} }, querySelector: () => null };
+  }
 }
 Object.assign(globalThis, {
-  HTMLElement: Element, HTMLFormElement: Element, HTMLInputElement: Element, HTMLTextAreaElement: Element,
-  ResizeObserver: class { observe() {} disconnect() {} },
+  HTMLElement: Element,
+  HTMLFormElement: Element,
+  HTMLInputElement: Element,
+  HTMLTextAreaElement: Element,
+  ResizeObserver: class {
+    observe() {}
+    disconnect() {}
+  },
   CSS: { escape: (value) => value },
 });
 
@@ -22,8 +40,14 @@ function panel() {
   let one = new Map();
   let many = new Map();
   return {
-    get innerHTML() { return html; },
-    set innerHTML(value) { html = value; one = new Map(); many = new Map(); },
+    get innerHTML() {
+      return html;
+    },
+    set innerHTML(value) {
+      html = value;
+      one = new Map();
+      many = new Map();
+    },
     querySelector(selector) {
       if (!one.has(selector)) one.set(selector, new Element());
       return one.get(selector);
@@ -32,7 +56,10 @@ function panel() {
       if (!many.has(selector)) {
         const attribute = selector.slice(1, -1);
         const key = attribute.replace('data-', '').replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
-        many.set(selector, [...html.matchAll(new RegExp(attribute + '="([^"]*)"', 'g'))].map((match) => new Element({ [key]: match[1] })));
+        many.set(
+          selector,
+          [...html.matchAll(new RegExp(attribute + '="([^"]*)"', 'g'))].map((match) => new Element({ [key]: match[1] })),
+        );
       }
       return many.get(selector);
     },
@@ -42,27 +69,60 @@ function panel() {
 const file = (name, commands = 'tgm\n# comment\ntcl') => ({ id: name.toLowerCase(), name, commands, valid: true });
 
 function setup({ files = [], stored = {}, connected = true, samples = [], included = {} } = {}) {
-  const calls = [], statuses = [], confirmations = [], activity = [], arrays = {};
+  const calls = [],
+    statuses = [],
+    confirmations = [],
+    activity = [],
+    arrays = {};
   let current = [...files];
   let autoRun = { ok: true, enabled: false, batches: [], delaySeconds: 3 };
-  const storage = { getItem: (key) => stored[key] ?? null, removeItem: (key) => { delete stored[key]; } };
+  const storage = {
+    getItem: (key) => stored[key] ?? null,
+    removeItem: (key) => {
+      delete stored[key];
+    },
+  };
   const replies = {
-    commandBatchList: ({ legacyBatches }) => ({ ok: true, directory: 'D:\\Batches', entries: current, migrationComplete: true, migrated: legacyBatches.length }),
-    commandBatchSave: ({ name, content }) => { current.push(file(name, content)); return { ok: true }; },
-    commandBatchDelete: ({ name }) => { current = current.filter((entry) => entry.name !== name); return { ok: true }; },
-    commandBatchDeleteAll: () => { current = []; return { ok: true }; },
+    commandBatchList: ({ legacyBatches }) => ({
+      ok: true,
+      directory: 'D:\\Batches',
+      entries: current,
+      migrationComplete: true,
+      migrated: legacyBatches.length,
+    }),
+    commandBatchSave: ({ name, content }) => {
+      current.push(file(name, content));
+      return { ok: true };
+    },
+    commandBatchDelete: ({ name }) => {
+      current = current.filter((entry) => entry.name !== name);
+      return { ok: true };
+    },
+    commandBatchDeleteAll: () => {
+      current = [];
+      return { ok: true };
+    },
     commandBatchAutoRunGet: () => autoRun,
     commandBatchAutoRunEnable: ({ enabled }) => (autoRun = { ...autoRun, enabled }),
     commandBatchAutoRunBatch: ({ name, enabled }) => (autoRun = { ...autoRun, batches: enabled ? [name] : [] }),
     commandBatchAutoRunReports: () => ({ ok: true, reports: [{ success: true, message: 'Ran 2 commands.' }] }),
-    includedBatch: ({ name }) => name === undefined
-      ? { ok: true, directory: 'D:\\Included', entries: Object.keys(included).map((key) => ({ name: key, file: key + '.txt', commandCount: 1 })) }
-      : { ok: true, entry: included[name] === undefined ? undefined : { commands: included[name] } },
+    includedBatch: ({ name }) =>
+      name === undefined
+        ? {
+            ok: true,
+            directory: 'D:\\Included',
+            entries: Object.keys(included).map((key) => ({ name: key, file: key + '.txt', commandCount: 1 })),
+          }
+        : { ok: true, entry: included[name] === undefined ? undefined : { commands: included[name] } },
   };
   const element = panel();
   const batches = createBatchCommander({
-    panel: element, storage, samples,
-    isBackendReady: () => connected, isConnected: () => connected, isActive: () => true,
+    panel: element,
+    storage,
+    samples,
+    isBackendReady: () => connected,
+    isConnected: () => connected,
+    isActive: () => true,
     async request(route, payload) {
       const name = route.replace('console.command-center.', '');
       calls.push([name, payload]);
@@ -70,7 +130,9 @@ function setup({ files = [], stored = {}, connected = true, samples = [], includ
     },
     readPluginLoadOrder: async () => ({ plugins: [] }),
     readStringArray: (key) => arrays[key] ?? [],
-    writeStringArray: (key, values) => { arrays[key] = values; },
+    writeStringArray: (key, values) => {
+      arrays[key] = values;
+    },
     setStatus: (message, kind) => statuses.push([message, kind]),
     describe: (error) => error.message,
     showConfirmation: (execution, message) => confirmations.push({ execution, message }),
@@ -97,7 +159,9 @@ test('refreshing lists user files, reads Auto-Run settings and prepares included
 });
 
 test('opening the page the first time migrates browser-stored batches once', async () => {
-  const stored = { 'consoleCommandCenter.customCommands': JSON.stringify([{ id: '1', name: 'Old', commands: 'tgm', updatedAt: 1, favorite: true }]) };
+  const stored = {
+    'consoleCommandCenter.customCommands': JSON.stringify([{ id: '1', name: 'Old', commands: 'tgm', updatedAt: 1, favorite: true }]),
+  };
   const h = setup({ stored });
   await h.batches.refresh(true);
   assert.deepEqual(h.calls[0][1], { legacyBatches: [{ name: 'Old', commands: 'tgm' }] });
@@ -162,7 +226,10 @@ test('deleting one file also forgets it as a favorite', async () => {
   await h.batches.refresh();
   h.batches.render();
   h.element.querySelectorAll('[data-custom-favorite]')[0].fire('click');
-  assert.deepEqual(h.batches.favorites().map((entry) => entry.name), ['A']);
+  assert.deepEqual(
+    h.batches.favorites().map((entry) => entry.name),
+    ['A'],
+  );
   await h.element.querySelectorAll('[data-custom-delete]')[0].fire('click');
   assert.ok(h.routes().includes('commandBatchDelete'));
   assert.deepEqual(h.arrays['consoleCommandCenter.customCommandFavorites'], []);

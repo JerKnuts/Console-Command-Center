@@ -1,4 +1,4 @@
-import {throwableKind} from '../src/views/console.command-center/main/throwables.ts';
+import { throwableKind } from '../src/views/console.command-center/main/throwables.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -32,23 +32,40 @@ function armorCategory(editorID) {
 }
 function categoryFor(record) {
   switch (record.type) {
-  case 'WEAP': return throwableKind({type:record.type,label:record.name,editorId:record.editorID})?'Throwables':'Weapons';
-  case 'ARMO': return armorCategory(record.editorID);
-  case 'AMMO': return 'Ammo';
-  case 'ALCH': return 'Aid';
-  case 'MISC': return 'Resources & Miscellaneous';
-  case 'BOOK': return 'Books & Notes';
-  case 'OMOD': return 'Mods';
-  case 'FACT': return 'Factions';
-  case 'NPC_': return 'NPCs';
-  case 'WTHR': return 'Weather';
-  case 'CELL': return 'Cells';
-  case 'LCTN': return 'Locations';
-  case 'FURN': return 'Workshop / Outpost Objects';
-  case 'GBFM': return 'Ship Parts & Other Forms';
-  case 'PERK': return 'Perks';
-  case 'SPEL': return 'Effects';
-  default: return 'Other';
+    case 'WEAP':
+      return throwableKind({ type: record.type, label: record.name, editorId: record.editorID }) ? 'Throwables' : 'Weapons';
+    case 'ARMO':
+      return armorCategory(record.editorID);
+    case 'AMMO':
+      return 'Ammo';
+    case 'ALCH':
+      return 'Aid';
+    case 'MISC':
+      return 'Resources & Miscellaneous';
+    case 'BOOK':
+      return 'Books & Notes';
+    case 'OMOD':
+      return 'Mods';
+    case 'FACT':
+      return 'Factions';
+    case 'NPC_':
+      return 'NPCs';
+    case 'WTHR':
+      return 'Weather';
+    case 'CELL':
+      return 'Cells';
+    case 'LCTN':
+      return 'Locations';
+    case 'FURN':
+      return 'Workshop / Outpost Objects';
+    case 'GBFM':
+      return 'Ship Parts & Other Forms';
+    case 'PERK':
+      return 'Perks';
+    case 'SPEL':
+      return 'Effects';
+    default:
+      return 'Other';
   }
 }
 function actionFor(type) {
@@ -58,11 +75,29 @@ function actionFor(type) {
 }
 
 const PLAYER_FACING_TYPES = new Set([
-  'WEAP', 'ARMO', 'AMMO', 'ALCH', 'MISC', 'BOOK', 'OMOD', 'FACT', 'NPC_', 'CELL', 'LCTN', 'FURN', 'WTHR', 'GBFM', 'PERK', 'SPEL',
+  'WEAP',
+  'ARMO',
+  'AMMO',
+  'ALCH',
+  'MISC',
+  'BOOK',
+  'OMOD',
+  'FACT',
+  'NPC_',
+  'CELL',
+  'LCTN',
+  'FURN',
+  'WTHR',
+  'GBFM',
+  'PERK',
+  'SPEL',
 ]);
-const INTERNAL_RECORD = /(?:^|[_\s])(?:test|debug|dummy|template|placeholder|prototype|donotuse|cut|old)(?:[_\s]|$)|noclutter|researchui|unarmed|^sw[abcl]_|crew_elite|vortex_enemies|enemies only|(?:^|_)vortex_(?!grenade)|vortexhorror|vortexspawn|non.?equippable|audioonly|noappearancedata|^packin|storagecell$|createdinterior|createdexterior|duplicate\d*|reserved|companion only|not playable/i;
-const INTERNAL_WEAPON = /^cct_weapon|creature.*attack|(?:space|ship).*turret|spaceship|defensive.*battery|robot.*(?:arm|weapon|turret)|modela.*(?:tracker|weapon)|(?:^|_)companion_|_vasco|_hunter|debug|dummy/i;
-const INTERNAL_FURNITURE = /(?:furniture|idle|landing|interaction)marker|^(?:SFBGS\d+_)?(?:NPC|DefaultNPC)|(?:^|_)NPCOnly(?:_|$)|NoSit|NoActivate|NoFrontActivate|MustExit|ExitOnly|Scene/i;
+const INTERNAL_RECORD =
+  /(?:^|[_\s])(?:test|debug|dummy|template|placeholder|prototype|donotuse|cut|old)(?:[_\s]|$)|noclutter|researchui|unarmed|^sw[abcl]_|crew_elite|vortex_enemies|enemies only|(?:^|_)vortex_(?!grenade)|vortexhorror|vortexspawn|non.?equippable|audioonly|noappearancedata|^packin|storagecell$|createdinterior|createdexterior|duplicate\d*|reserved|companion only|not playable/i;
+const INTERNAL_WEAPON =
+  /^cct_weapon|creature.*attack|(?:space|ship).*turret|spaceship|defensive.*battery|robot.*(?:arm|weapon|turret)|modela.*(?:tracker|weapon)|(?:^|_)companion_|_vasco|_hunter|debug|dummy/i;
+const INTERNAL_FURNITURE =
+  /(?:furniture|idle|landing|interaction)marker|^(?:SFBGS\d+_)?(?:NPC|DefaultNPC)|(?:^|_)NPCOnly(?:_|$)|NoSit|NoActivate|NoFrontActivate|MustExit|ExitOnly|Scene/i;
 
 function displayLabel(record, source) {
   // Only names extracted from this plugin's own STRINGS table are trusted.
@@ -83,23 +118,40 @@ function isPlayerFacing(record, source) {
 function convert(dataset, source) {
   const metadata = SOURCES[source];
   const completeDlc = source === 'Free Lanes' || source === 'Terran Armada';
-  return dataset.records.filter((record) => completeDlc
-    ? PLAYER_FACING_TYPES.has(record.type) && Boolean(record.editorID)
-      && record.ownerPlugin?.toLowerCase() === metadata.plugin.toLowerCase()
-    : isPlayerFacing(record, source)).map((record) => ({
-    label: displayLabel(source === 'Base Game' || dataset.localizationPlugin?.toLowerCase() === metadata.plugin.toLowerCase() ? record : {...record, name: null}, source),
-    value: record.formID,
-    type: record.type,
-    category: categoryFor(record),
-    detail: completeDlc && !isPlayerFacing(record, source) ? `${metadata.requirement} Internal/test record; reference only.` : metadata.requirement,
-    keywords: [record.editorID],
-    action: completeDlc && !isPlayerFacing(record, source) ? null : actionFor(record.type),
-    ...(completeDlc && !isPlayerFacing(record, source) ? { referenceOnly: true } : {}),
-    source,
-    plugin: metadata.plugin,
-    pluginKind: metadata.pluginKind,
-    localFormId: Number.parseInt(record.formID, 16).toString(16).toUpperCase().padStart(metadata.pluginKind === 'small' ? 3 : 6, '0').slice(metadata.pluginKind === 'small' ? -3 : -6),
-  }));
+  return dataset.records
+    .filter((record) =>
+      completeDlc
+        ? PLAYER_FACING_TYPES.has(record.type) &&
+          Boolean(record.editorID) &&
+          record.ownerPlugin?.toLowerCase() === metadata.plugin.toLowerCase()
+        : isPlayerFacing(record, source),
+    )
+    .map((record) => ({
+      label: displayLabel(
+        source === 'Base Game' || dataset.localizationPlugin?.toLowerCase() === metadata.plugin.toLowerCase()
+          ? record
+          : { ...record, name: null },
+        source,
+      ),
+      value: record.formID,
+      type: record.type,
+      category: categoryFor(record),
+      detail:
+        completeDlc && !isPlayerFacing(record, source)
+          ? `${metadata.requirement} Internal/test record; reference only.`
+          : metadata.requirement,
+      keywords: [record.editorID],
+      action: completeDlc && !isPlayerFacing(record, source) ? null : actionFor(record.type),
+      ...(completeDlc && !isPlayerFacing(record, source) ? { referenceOnly: true } : {}),
+      source,
+      plugin: metadata.plugin,
+      pluginKind: metadata.pluginKind,
+      localFormId: Number.parseInt(record.formID, 16)
+        .toString(16)
+        .toUpperCase()
+        .padStart(metadata.pluginKind === 'small' ? 3 : 6, '0')
+        .slice(metadata.pluginKind === 'small' ? -3 : -6),
+    }));
 }
 
 const byId = new Map();
@@ -113,7 +165,10 @@ for (const entry of [
   const key = `${entry.plugin.toLowerCase()}:${entry.localFormId}:${entry.type}`;
   if (!byId.has(key)) byId.set(key, entry);
 }
-const entries = [...byId.values()].sort((left, right) => left.category.localeCompare(right.category) || left.label.localeCompare(right.label) || left.value.localeCompare(right.value));
+const entries = [...byId.values()].sort(
+  (left, right) =>
+    left.category.localeCompare(right.category) || left.label.localeCompare(right.label) || left.value.localeCompare(right.value),
+);
 const json = JSON.stringify(entries)
   .replaceAll('`', '\\u0060')
   .replaceAll('${', '\\u0024{')
@@ -142,12 +197,22 @@ const output = `export type GeneratedIdCatalogEntry = {
 export const GENERATED_ID_CATALOG = JSON.parse(String.raw\`${json}\`) as GeneratedIdCatalogEntry[];
 `;
 await writeFile(outputPath, output, 'utf8');
-console.log(JSON.stringify({
-  output: outputPath,
-  entries: entries.length,
-  baseGame: entries.filter((entry) => entry.source === 'Base Game').length,
-  shatteredSpace: entries.filter((entry) => entry.source === 'Shattered Space').length,
-  freeLanes: entries.filter((entry) => entry.source === 'Free Lanes').length,
-  terranArmada: entries.filter((entry) => entry.source === 'Terran Armada').length,
-  categories: Object.fromEntries([...new Set(entries.map((entry) => entry.category))].sort().map((category) => [category, entries.filter((entry) => entry.category === category).length])),
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      output: outputPath,
+      entries: entries.length,
+      baseGame: entries.filter((entry) => entry.source === 'Base Game').length,
+      shatteredSpace: entries.filter((entry) => entry.source === 'Shattered Space').length,
+      freeLanes: entries.filter((entry) => entry.source === 'Free Lanes').length,
+      terranArmada: entries.filter((entry) => entry.source === 'Terran Armada').length,
+      categories: Object.fromEntries(
+        [...new Set(entries.map((entry) => entry.category))]
+          .sort()
+          .map((category) => [category, entries.filter((entry) => entry.category === category).length]),
+      ),
+    },
+    null,
+    2,
+  ),
+);

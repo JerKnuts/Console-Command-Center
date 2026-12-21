@@ -37,30 +37,50 @@ export function extractResultIds(output: string): string[] {
 }
 
 export const INVENTORY_TYPE_LABELS: Record<string, string> = {
-  WEAP: 'Weapons', ARMO: 'Armor & Apparel', AMMO: 'Ammo', AID: 'Aid & Consumables',
-  BOOK: 'Books', NOTE: 'Notes', KEY: 'Keys', MISC: 'Miscellaneous & Resources',
-  INGR: 'Ingredients', SPEL: 'Spells & Powers', OTHER: 'Other',
+  WEAP: 'Weapons',
+  ARMO: 'Armor & Apparel',
+  AMMO: 'Ammo',
+  AID: 'Aid & Consumables',
+  BOOK: 'Books',
+  NOTE: 'Notes',
+  KEY: 'Keys',
+  MISC: 'Miscellaneous & Resources',
+  INGR: 'Ingredients',
+  SPEL: 'Spells & Powers',
+  OTHER: 'Other',
 };
 
 export function parseInventoryResults(output: string): InventoryResultRow[] {
-  return output.split(/\r?\n/).slice(2).flatMap((line) => {
-    if (!line || line.startsWith('SUMMARY\t')) return [];
-    const [type, id, countText, ...nameParts] = line.split('\t');
-    const count = Number(countText);
-    if (!type || !/^[0-9A-F]{8}$/i.test(id ?? '') || !Number.isFinite(count) || nameParts.length === 0) return [];
-    return [{ type, id: id.toUpperCase(), count, name: nameParts.join(' ') }];
-  });
+  return output
+    .split(/\r?\n/)
+    .slice(2)
+    .flatMap((line) => {
+      if (!line || line.startsWith('SUMMARY\t')) return [];
+      const [type, id, countText, ...nameParts] = line.split('\t');
+      const count = Number(countText);
+      if (!type || !/^[0-9A-F]{8}$/i.test(id ?? '') || !Number.isFinite(count) || nameParts.length === 0) return [];
+      return [{ type, id: id.toUpperCase(), count, name: nameParts.join(' ') }];
+    });
 }
 
 export function inventoryResultsHtml(allRows: InventoryResultRow[], search: string, sort: string): string {
   const term = search.trim().toLowerCase();
-  const rows = allRows.filter((row) => !term || [row.name, row.id, row.type, INVENTORY_TYPE_LABELS[row.type] ?? 'Other']
-    .some((value) => value.toLowerCase().includes(term)));
-  rows.sort((a, b) => sort === 'count' ? b.count - a.count || a.name.localeCompare(b.name)
-    : sort === 'id' ? a.id.localeCompare(b.id)
-      : sort === 'name' ? a.name.localeCompare(b.name)
-        : (INVENTORY_TYPE_LABELS[a.type] ?? a.type).localeCompare(INVENTORY_TYPE_LABELS[b.type] ?? b.type) || a.name.localeCompare(b.name));
-  const renderRow = (row: InventoryResultRow) => `<article class="inventory-result-row"><span class="inventory-result-name">${escapeHtml(row.name)}</span><span class="inventory-result-type">${escapeHtml(INVENTORY_TYPE_LABELS[row.type] ?? row.type)}</span><strong class="inventory-result-count">${row.count.toLocaleString()}</strong><code>${escapeHtml(row.id)}</code><button class="osf-btn osf-btn--sm" type="button" data-copy-inventory-id="${escapeHtml(row.id)}">Copy ID</button></article>`;
+  const rows = allRows.filter(
+    (row) =>
+      !term || [row.name, row.id, row.type, INVENTORY_TYPE_LABELS[row.type] ?? 'Other'].some((value) => value.toLowerCase().includes(term)),
+  );
+  rows.sort((a, b) =>
+    sort === 'count'
+      ? b.count - a.count || a.name.localeCompare(b.name)
+      : sort === 'id'
+        ? a.id.localeCompare(b.id)
+        : sort === 'name'
+          ? a.name.localeCompare(b.name)
+          : (INVENTORY_TYPE_LABELS[a.type] ?? a.type).localeCompare(INVENTORY_TYPE_LABELS[b.type] ?? b.type) ||
+            a.name.localeCompare(b.name),
+  );
+  const renderRow = (row: InventoryResultRow) =>
+    `<article class="inventory-result-row"><span class="inventory-result-name">${escapeHtml(row.name)}</span><span class="inventory-result-type">${escapeHtml(INVENTORY_TYPE_LABELS[row.type] ?? row.type)}</span><strong class="inventory-result-count">${row.count.toLocaleString()}</strong><code>${escapeHtml(row.id)}</code><button class="osf-btn osf-btn--sm" type="button" data-copy-inventory-id="${escapeHtml(row.id)}">Copy ID</button></article>`;
   let contents = '';
   if (sort === 'type') {
     const groups = new Map<string, InventoryResultRow[]>();
@@ -69,12 +89,20 @@ export function inventoryResultsHtml(allRows: InventoryResultRow[], search: stri
       group.push(row);
       groups.set(row.type, group);
     }
-    contents = [...groups].map(([type, group]) => `<details class="inventory-type-group"${term ? ' open' : ''}><summary><span>${escapeHtml(INVENTORY_TYPE_LABELS[type] ?? type)}</span><span>${group.length.toLocaleString()} ${group.length === 1 ? 'entry' : 'entries'}</span></summary><div class="inventory-type-contents">${group.map(renderRow).join('')}</div></details>`).join('');
+    contents = [...groups]
+      .map(
+        ([type, group]) =>
+          `<details class="inventory-type-group"${term ? ' open' : ''}><summary><span>${escapeHtml(INVENTORY_TYPE_LABELS[type] ?? type)}</span><span>${group.length.toLocaleString()} ${group.length === 1 ? 'entry' : 'entries'}</span></summary><div class="inventory-type-contents">${group.map(renderRow).join('')}</div></details>`,
+      )
+      .join('');
   } else {
     contents = rows.map(renderRow).join('');
   }
-  return `<div class="inventory-results-summary">${rows.length.toLocaleString()} of ${allRows.length.toLocaleString()} entries</div>`
-    + (contents || '<div class="id-picker-empty"><strong>No matching inventory entries</strong><span>Try a broader name, type, or Form ID.</span></div>');
+  return (
+    `<div class="inventory-results-summary">${rows.length.toLocaleString()} of ${allRows.length.toLocaleString()} entries</div>` +
+    (contents ||
+      '<div class="id-picker-empty"><strong>No matching inventory entries</strong><span>Try a broader name, type, or Form ID.</span></div>')
+  );
 }
 
 export function createResultsView(elements: ResultsElements, services: ResultsServices) {
@@ -88,16 +116,21 @@ export function createResultsView(elements: ResultsElements, services: ResultsSe
   function show(title: string, command: string, output: string, state: ResultsState): void {
     elements.title.textContent = title;
     elements.command.textContent = command;
-    elements.status.textContent = state === 'loading' ? 'Reading game data…'
-      : state === 'error' ? 'Inspection failed — no value was verified.'
-      : `${output.length.toLocaleString()} characters • saved in Command Log`;
+    elements.status.textContent =
+      state === 'loading'
+        ? 'Reading game data…'
+        : state === 'error'
+          ? 'Inspection failed — no value was verified.'
+          : `${output.length.toLocaleString()} characters • saved in Command Log`;
     elements.status.dataset.state = state;
     elements.status.setAttribute('aria-busy', String(state === 'loading'));
     if (state === 'loading') elements.status.prepend(services.createSpinner());
     const isInventory = state === 'ready' && output.startsWith('CCC_INVENTORY_V1\n');
     const resultIds = state === 'ready' && !isInventory ? extractResultIds(output) : [];
     elements.idActions.hidden = resultIds.length === 0;
-    elements.idActions.innerHTML = resultIds.map((id) => `<button class="osf-btn osf-btn--sm" type="button" data-copy-result-id="${id}">Copy ID <code>${id}</code></button>`).join('');
+    elements.idActions.innerHTML = resultIds
+      .map((id) => `<button class="osf-btn osf-btn--sm" type="button" data-copy-result-id="${id}">Copy ID <code>${id}</code></button>`)
+      .join('');
     inventoryRows = isInventory ? parseInventoryResults(output) : [];
     elements.inventoryToolbar.hidden = !isInventory;
     elements.inventory.hidden = !isInventory;
@@ -162,7 +195,7 @@ export function mountResultsWindow(options: ResultsWindowOptions) {
   dialog.innerHTML = DIALOG_MARKUP;
   document.body.append(dialog);
 
-  function required<T extends Element>(selector: string, kind: { new(): T }): T {
+  function required<T extends Element>(selector: string, kind: { new (): T }): T {
     const element = dialog.querySelector(selector);
     if (!(element instanceof kind)) throw new Error('Missing ' + selector);
     return element;

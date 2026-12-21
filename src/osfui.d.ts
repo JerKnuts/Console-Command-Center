@@ -37,11 +37,7 @@ export interface OSFUIBridge {
   send(name: string, ...args: JsonValue[]): boolean;
 
   /** Request a reply payload from a registered endpoint. */
-  request<T extends JsonValue = JsonValue>(
-    name: string,
-    payload?: JsonObject,
-    options?: RequestOptions,
-  ): Promise<T>;
+  request<T extends JsonValue = JsonValue>(name: string, payload?: JsonObject, options?: RequestOptions): Promise<T>;
   /** Papyrus-friendly shorthand; arguments are wrapped as { args: [...] }. */
   request<T extends JsonValue = JsonValue>(name: string, ...args: JsonValue[]): Promise<T>;
 
@@ -52,22 +48,22 @@ export interface OSFUIBridge {
 }
 
 export interface OSFUIGamepadButtonEvent extends JsonObject {
-  kind: "button";
+  kind: 'button';
   button: { id: number; down: boolean };
 }
 
 export interface OSFUIGamepadStickEvent extends JsonObject {
-  kind: "stick";
+  kind: 'stick';
   axes: { lx: number; ly: number; rx: number; ry: number };
 }
 
 export type OSFUIHelper = OSFUIBridge;
 
 export interface ReadyEnvelope {
-  kind: "ready";
+  kind: 'ready';
   payload: {
-    game: "Starfield";
-    plugin: "OSF UI";
+    game: 'Starfield';
+    plugin: 'OSF UI';
     /** Product release version; independent of the browser protocol and native ABI. */
     version: string;
     /** Integer browser wire protocol identity. */
@@ -77,35 +73,35 @@ export interface ReadyEnvelope {
   };
 }
 export interface StateEnvelope {
-  kind: "state";
+  kind: 'state';
   mod: string;
   key: string;
   value: JsonValue;
 }
 export interface EventEnvelope {
-  kind: "event";
+  kind: 'event';
   name: string;
   payload: JsonValue;
 }
 export interface ReplyEnvelope {
-  kind: "reply";
+  kind: 'reply';
   id: string;
   payload: JsonValue;
 }
 export interface ErrorEnvelope {
-  kind: "error";
+  kind: 'error';
   id: string;
   payload: { code: string; message?: string; [key: string]: JsonValue | undefined };
 }
 export type InboundEnvelope = ReadyEnvelope | StateEnvelope | EventEnvelope | ReplyEnvelope | ErrorEnvelope;
 
 export interface SendEnvelope {
-  kind: "send";
+  kind: 'send';
   name: string;
   payload: JsonObject;
 }
 export interface RequestEnvelope {
-  kind: "request";
+  kind: 'request';
   name: string;
   id: string;
   payload: JsonObject;
@@ -123,7 +119,7 @@ export interface ViewManifestV1 {
   width?: number;
   height?: number;
   transparent?: boolean;
-  kind?: "menu" | "hud";
+  kind?: 'menu' | 'hud';
   capturesInput?: boolean;
   pausesGame?: boolean;
   openOnStart?: boolean;

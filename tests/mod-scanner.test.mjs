@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-registerHooks({ resolve(s, c, next) { return next(s.startsWith('.') && !/\.[a-z]+$/i.test(s) ? s + '.ts' : s, c); } });
+registerHooks({
+  resolve(s, c, next) {
+    return next(s.startsWith('.') && !/\.[a-z]+$/i.test(s) ? s + '.ts' : s, c);
+  },
+});
 const { createModScanner } = await import('../src/views/console.command-center/main/mod-scanner.ts');
 
 globalThis.HTMLElement ??= class {};
@@ -32,7 +36,9 @@ function setup({ plugins = {}, discovery, ready = true, onRecords } = {}) {
     setStatus: (message, tone) => log.statuses.push([message, tone]),
     describe: (error) => error.message,
     renderNavigation() {},
-    render: () => { log.renders += 1; },
+    render: () => {
+      log.renders += 1;
+    },
   });
   return { scanner, log, elements };
 }
@@ -53,25 +59,47 @@ test('a scan reads each mod separately and keeps the largest first', async () =>
   assert.equal(f.scanner.isRunning(), true);
   assert.equal(f.elements.overlay.hidden, false);
   await running;
-  assert.deepEqual(f.log.requests.map(([route, payload]) => [route.split('.').at(-1), payload.plugin]), [
-    ['modCatalogs', undefined], ['modCatalogRecords', 'small.esm'], ['modCatalogRecords', 'big.esm'], ['modCatalogRecords', 'empty.esm'],
-  ]);
-  assert.ok(f.log.requests.every(([, , options]) => options.timeoutMs === 0), 'large load orders must not time out');
-  assert.deepEqual(f.log.replaced[0].map((item) => item.plugin), ['big.esm', 'small.esm', 'empty.esm']);
+  assert.deepEqual(
+    f.log.requests.map(([route, payload]) => [route.split('.').at(-1), payload.plugin]),
+    [
+      ['modCatalogs', undefined],
+      ['modCatalogRecords', 'small.esm'],
+      ['modCatalogRecords', 'big.esm'],
+      ['modCatalogRecords', 'empty.esm'],
+    ],
+  );
+  assert.ok(
+    f.log.requests.every(([, , options]) => options.timeoutMs === 0),
+    'large load orders must not time out',
+  );
+  assert.deepEqual(
+    f.log.replaced[0].map((item) => item.plugin),
+    ['big.esm', 'small.esm', 'empty.esm'],
+  );
   assert.equal(f.scanner.isRunning(), false);
   assert.equal(f.scanner.isComplete(), true);
   assert.equal(f.elements.overlay.hidden, true);
   assert.equal(f.log.renders, 1);
   const [entry] = f.log.activity;
   assert.equal(entry.outcome, 'success');
-  for (const line of ['Active load-order entries: 3', 'Supported IDs found: 3', 'Mods with no supported IDs: 1', 'Mods that could not be read: 0', 'Elapsed:']) assert.ok(entry.message.includes(line), line);
+  for (const line of [
+    'Active load-order entries: 3',
+    'Supported IDs found: 3',
+    'Mods with no supported IDs: 1',
+    'Mods that could not be read: 0',
+    'Elapsed:',
+  ])
+    assert.ok(entry.message.includes(line), line);
   assert.match(f.log.statuses.at(-1)[0], /loaded 3 IDs for this session/);
 });
 
 test('a mod that cannot be read is counted without losing the others', async () => {
   const f = setup({ plugins: { 'good.esm': [record('01000001')], 'bad.esm': null } });
   await f.scanner.scan();
-  assert.deepEqual(f.log.replaced[0].map((item) => item.plugin), ['good.esm']);
+  assert.deepEqual(
+    f.log.replaced[0].map((item) => item.plugin),
+    ['good.esm'],
+  );
   assert.match(f.log.activity[0].message, /Mods that could not be read: 1/);
   assert.equal(f.log.statuses.at(-1)[1], 'normal');
 });
@@ -94,7 +122,12 @@ test('a failed scan keeps the existing catalog', async () => {
 
 test('cancelling stops after the current mod and keeps the previous result', async () => {
   let cancel = false;
-  const f = setup({ plugins: { 'a.esm': [], 'b.esm': [] }, onRecords: (_plugin, scanner) => { if (cancel) scanner.cancel(); } });
+  const f = setup({
+    plugins: { 'a.esm': [], 'b.esm': [] },
+    onRecords: (_plugin, scanner) => {
+      if (cancel) scanner.cancel();
+    },
+  });
   await f.scanner.scan();
   cancel = true;
   f.log.requests.length = 0;

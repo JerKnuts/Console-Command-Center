@@ -15,7 +15,7 @@ async function sourceFiles(root) {
   const result = [];
   for (const entry of await readdir(root, { withFileTypes: true })) {
     const path = resolve(root, entry.name);
-    if (entry.isDirectory()) result.push(...await sourceFiles(path));
+    if (entry.isDirectory()) result.push(...(await sourceFiles(path)));
     else if (textExtensions.has(extname(path))) result.push(path);
   }
   return result;
@@ -44,7 +44,7 @@ await new Promise((fulfill, reject) => {
     stdio: 'inherit',
   });
   child.once('error', reject);
-  child.once('exit', (code) => code === 0 ? fulfill() : reject(new Error(`TypeScript exited with code ${code}`)));
+  child.once('exit', (code) => (code === 0 ? fulfill() : reject(new Error(`TypeScript exited with code ${code}`))));
 });
 
 console.log('OSF UI 2.0 compatibility and TypeScript checks passed.');

@@ -1,15 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-registerHooks({ resolve(s, c, next) { return next(s.startsWith('.') && !/\.[a-z]+$/i.test(s) ? s + '.ts' : s, c); } });
+registerHooks({
+  resolve(s, c, next) {
+    return next(s.startsWith('.') && !/\.[a-z]+$/i.test(s) ? s + '.ts' : s, c);
+  },
+});
 const { createCommandLog } = await import('../src/views/console.command-center/main/command-log.ts');
 const { activityItemFromRecord } = await import('../src/views/console.command-center/main/activity-items.ts');
 
 globalThis.CSS = { escape: (value) => value };
 
-const mod = { label: 'Mod weapon', value: '05001234', type: 'WEAP', category: 'Weapons', source: 'mod', plugin: 'Weapon.esm', localFormId: '001234' };
+const mod = {
+  label: 'Mod weapon',
+  value: '05001234',
+  type: 'WEAP',
+  category: 'Weapons',
+  source: 'mod',
+  plugin: 'Weapon.esm',
+  localFormId: '001234',
+};
 const cell = { label: 'The Rock', value: '00016758', type: 'CELL', category: 'Cells', editorId: 'CityAkilaTheRock01' };
-const old = { id: 'old', timestamp: 1, command: 'player.additem 05001234 1', label: 'Old action', category: 'Inventory', outcome: 'success', message: 'Command sent: old' };
+const old = {
+  id: 'old',
+  timestamp: 1,
+  command: 'player.additem 05001234 1',
+  label: 'Old action',
+  category: 'Inventory',
+  outcome: 'success',
+  message: 'Command sent: old',
+};
 
 function setup({ saved = [], plugins = [{ plugin: mod.plugin, pluginKind: 'full', index: 7 }], failStorage = false } = {}) {
   const log = { renders: 0, statuses: [], results: [], shown: [], teleports: [], focused: '', loadOrderReads: 0, returned: 0 };
@@ -17,7 +37,16 @@ function setup({ saved = [], plugins = [{ plugin: mod.plugin, pluginKind: 'full'
   const list = { scrollTop: 0 };
   const buttons = new Map();
   const button = (selector, dataset) => {
-    const value = { dataset, addEventListener: (_type, handler) => { value.click = handler; }, focus() { log.focused = selector; }, scrollIntoView() {} };
+    const value = {
+      dataset,
+      addEventListener: (_type, handler) => {
+        value.click = handler;
+      },
+      focus() {
+        log.focused = selector;
+      },
+      scrollIntoView() {},
+    };
     return value;
   };
   const panel = {
@@ -25,7 +54,9 @@ function setup({ saved = [], plugins = [{ plugin: mod.plugin, pluginKind: 'full'
     querySelectorAll(selector) {
       const attribute = selector.slice(1, -1);
       const key = attribute.replace('data-', '').replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
-      const found = [...this.innerHTML.matchAll(new RegExp(`${attribute}="([^"]*)"`, 'g'))].map((match) => button(selector, { [key]: match[1] }));
+      const found = [...this.innerHTML.matchAll(new RegExp(`${attribute}="([^"]*)"`, 'g'))].map((match) =>
+        button(selector, { [key]: match[1] }),
+      );
       buttons.set(selector, found);
       return found;
     },
@@ -38,16 +69,35 @@ function setup({ saved = [], plugins = [{ plugin: mod.plugin, pluginKind: 'full'
   const state = { active: true, plugins, teleportAllowed: true, catalogLoad: async () => {} };
   const commandLog = createCommandLog({
     panel,
-    storage: { getItem: () => stored, setItem: (_key, value) => { if (failStorage) throw new Error('quota'); stored = value; } },
+    storage: {
+      getItem: () => stored,
+      setItem: (_key, value) => {
+        if (failStorage) throw new Error('quota');
+        stored = value;
+      },
+    },
     isActive: () => state.active,
     loadCatalog: () => state.catalogLoad(),
     catalog: () => [],
-    readLoadOrder: async () => { log.loadOrderReads += 1; if (!state.plugins) throw new Error('not ready'); return { ok: true, plugins: state.plugins }; },
+    readLoadOrder: async () => {
+      log.loadOrderReads += 1;
+      if (!state.plugins) throw new Error('not ready');
+      return { ok: true, plugins: state.plugins };
+    },
     canTeleport: (entry) => state.teleportAllowed && entry.available !== false,
-    teleport: async (entry) => { log.teleports.push(entry); },
-    showItem: (entry) => { log.shown.push(entry); list.scrollTop = 0; },
-    showLog: () => { log.returned += 1; },
-    render: () => { log.renders += 1; },
+    teleport: async (entry) => {
+      log.teleports.push(entry);
+    },
+    showItem: (entry) => {
+      log.shown.push(entry);
+      list.scrollTop = 0;
+    },
+    showLog: () => {
+      log.returned += 1;
+    },
+    render: () => {
+      log.renders += 1;
+    },
     setStatus: (message, tone) => log.statuses.push([message, tone]),
     showResults: (title, command, output, phase) => log.results.push({ title, command, output, phase }),
   });
@@ -55,15 +105,31 @@ function setup({ saved = [], plugins = [{ plugin: mod.plugin, pluginKind: 'full'
 }
 
 test('saved entries survive a reload; only malformed entries and item links are dropped', () => {
-  const { commandLog } = setup({ saved: [old, { ...old, id: 'bad-item', item: { ...mod, plugin: '../Weapon.esm' } }, { id: 'broken' }, null] });
-  assert.deepEqual(commandLog.entries().map((entry) => [entry.id, entry.item]), [['old', undefined], ['bad-item', undefined]]);
+  const { commandLog } = setup({
+    saved: [old, { ...old, id: 'bad-item', item: { ...mod, plugin: '../Weapon.esm' } }, { id: 'broken' }, null],
+  });
+  assert.deepEqual(
+    commandLog.entries().map((entry) => [entry.id, entry.item]),
+    [
+      ['old', undefined],
+      ['bad-item', undefined],
+    ],
+  );
   assert.equal(setup({ saved: 'not json' }).commandLog.count(), 0);
   assert.equal(setup({ saved: '{}' }).commandLog.count(), 0);
 });
 
 test('new entries go first, keep their item link, and never guess one from raw text', () => {
   const { commandLog, log, stored } = setup({ saved: [old] });
-  commandLog.record({ command: ' player.additem 05001234 4 ', definition: { title: 'Add weapon', category: 'Inventory' }, item: activityItemFromRecord(mod) }, 'success', 'Command sent: test');
+  commandLog.record(
+    {
+      command: ' player.additem 05001234 4 ',
+      definition: { title: 'Add weapon', category: 'Inventory' },
+      item: activityItemFromRecord(mod),
+    },
+    'success',
+    'Command sent: test',
+  );
   const [first] = commandLog.entries();
   assert.equal(first.command, 'player.additem 05001234 4');
   assert.equal(first.label, 'Add weapon');
@@ -91,18 +157,27 @@ test('a webview that cannot save still keeps the log for the session', () => {
 });
 
 test('saved output is escaped on the page and reopened as text without repeating the command', () => {
-  const { commandLog, log, panel, buttons } = setup({ saved: [
-    { ...old, id: 'one', label: '<title>', message: 'Result: <script>bad()</script>' },
-    { ...old, id: 'two', outcome: 'error', message: 'Reference not found' },
-    { ...old, id: 'three' },
-  ] });
+  const { commandLog, log, panel, buttons } = setup({
+    saved: [
+      { ...old, id: 'one', label: '<title>', message: 'Result: <script>bad()</script>' },
+      { ...old, id: 'two', outcome: 'error', message: 'Reference not found' },
+      { ...old, id: 'three' },
+    ],
+  });
   commandLog.render();
   assert.ok(!panel.innerHTML.includes('<script>'));
   assert.match(panel.innerHTML, /class="activity-command"/);
   assert.deepEqual(panel.innerHTML.match(/>(SUCCESS|ERROR|SENT)</g), ['>SUCCESS<', '>ERROR<', '>SENT<']);
   const [result, error] = buttons.get('[data-show-result]');
-  result.click(); error.click();
-  assert.deepEqual(log.results.map((entry) => [entry.output, entry.phase]), [['<script>bad()</script>', 'ready'], ['Reference not found', 'error']]);
+  result.click();
+  error.click();
+  assert.deepEqual(
+    log.results.map((entry) => [entry.output, entry.phase]),
+    [
+      ['<script>bad()</script>', 'ready'],
+      ['Reference not found', 'error'],
+    ],
+  );
   assert.equal(log.loadOrderReads, 0);
 });
 
@@ -146,7 +221,10 @@ test('entries without an item and navigation away during loading open nothing', 
 
   const f = setup(withItem(mod));
   let finish;
-  f.state.catalogLoad = () => new Promise((resolve) => { finish = resolve; });
+  f.state.catalogLoad = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
   const opening = f.commandLog.openItem('logged');
   f.state.active = false;
   finish();

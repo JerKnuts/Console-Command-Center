@@ -37,7 +37,8 @@ export const REVIEWED_VEHICLE_CATALOG: IdCatalogEntry[] = [
     value: 'FE001001',
     type: 'FURN',
     category: 'Vehicles',
-    detail: 'Physical vehicle form from the Moonjumper module SFBGS047.esm supplied with Free Lanes. Experimental spawning can create an unregistered vehicle; use a disposable save.',
+    detail:
+      'Physical vehicle form from the Moonjumper module SFBGS047.esm supplied with Free Lanes. Experimental spawning can create an unregistered vehicle; use a disposable save.',
     keywords: ['MoonJumper', 'rover', 'land vehicle', 'Free Lanes', 'SFBGS047'],
     action: 'spawn',
     plugin: 'SFBGS047.esm',

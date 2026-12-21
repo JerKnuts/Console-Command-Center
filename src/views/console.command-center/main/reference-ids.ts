@@ -70,9 +70,24 @@ export const GAME_SETTING_PICKER: ReferenceIdPicker = {
   buttonLabel: 'Choose Value',
   searchPlaceholder: 'Search scanner, ship, distance, builder, limit...',
   options: [
-    { label: 'Scanner Scan Range', value: 'fHandScannerScanRange', detail: 'Object, flora, and fauna scan distance', keywords: ['hand scanner'] },
-    { label: 'Scanner Base Range', value: 'fHandScannerBaseRange', detail: 'Base distance used by scanner calculations', keywords: ['hand scanner'] },
-    { label: 'Scanner Social Range', value: 'fHandScannerSocialRange', detail: 'NPC interaction scan distance', keywords: ['hand scanner', 'npc'] },
+    {
+      label: 'Scanner Scan Range',
+      value: 'fHandScannerScanRange',
+      detail: 'Object, flora, and fauna scan distance',
+      keywords: ['hand scanner'],
+    },
+    {
+      label: 'Scanner Base Range',
+      value: 'fHandScannerBaseRange',
+      detail: 'Base distance used by scanner calculations',
+      keywords: ['hand scanner'],
+    },
+    {
+      label: 'Scanner Social Range',
+      value: 'fHandScannerSocialRange',
+      detail: 'NPC interaction scan distance',
+      keywords: ['hand scanner', 'npc'],
+    },
     { label: 'Maximum Owned Ships', value: 'uSpaceshipMaximumOwnedSpaceships', detail: 'Player-owned ship limit' },
     { label: 'Ship Looting Distance', value: 'fSpaceshipLootingDistanceDefault', detail: 'Distance for collecting space loot' },
     { label: 'Maximum Docking Distance', value: 'fSpaceshipMaxDockingDistance', detail: 'Maximum distance for docking interactions' },
@@ -92,14 +107,39 @@ export const POPULAR_LOCATION_PICKER: ReferenceIdPicker = {
   buttonLabel: 'Choose Location',
   searchPlaceholder: 'Search city, district, or landmark...',
   options: [
-    { label: 'New Atlantis — Spaceport', value: 'NewAtlantisSpaceport', detail: 'Jemison, Alpha Centauri', keywords: ['new atlantis', 'jemison', 'city'] },
-    { label: 'New Atlantis — The Lodge', value: 'CityNewAtlantisLodgeInt', detail: 'Constellation headquarters interior', keywords: ['new atlantis', 'jemison', 'constellation'] },
-    { label: 'Akila City — Spaceport', value: 'CityAkilaSpaceport01', detail: 'Akila, Cheyenne', keywords: ['akila city', 'freestar', 'city'] },
-    { label: 'Akila City — The Rock', value: 'CityAkilaTheRock01', detail: 'Freestar Rangers headquarters', keywords: ['akila city', 'freestar', 'rangers'] },
+    {
+      label: 'New Atlantis — Spaceport',
+      value: 'NewAtlantisSpaceport',
+      detail: 'Jemison, Alpha Centauri',
+      keywords: ['new atlantis', 'jemison', 'city'],
+    },
+    {
+      label: 'New Atlantis — The Lodge',
+      value: 'CityNewAtlantisLodgeInt',
+      detail: 'Constellation headquarters interior',
+      keywords: ['new atlantis', 'jemison', 'constellation'],
+    },
+    {
+      label: 'Akila City — Spaceport',
+      value: 'CityAkilaSpaceport01',
+      detail: 'Akila, Cheyenne',
+      keywords: ['akila city', 'freestar', 'city'],
+    },
+    {
+      label: 'Akila City — The Rock',
+      value: 'CityAkilaTheRock01',
+      detail: 'Freestar Rangers headquarters',
+      keywords: ['akila city', 'freestar', 'rangers'],
+    },
     { label: 'Neon — Spaceport', value: 'NeonSpaceport01', detail: 'Volii Alpha, Volii', keywords: ['neon city', 'volii', 'city'] },
     { label: 'Neon — Core', value: 'CityNeonCore', detail: 'Main city interior', keywords: ['neon city', 'volii', 'core'] },
     { label: 'Cydonia — Spaceport', value: 'CydoniaSpaceport01', detail: 'Mars, Sol', keywords: ['cydonia', 'mars', 'city'] },
-    { label: 'Cydonia — Main Level', value: 'CityCydoniaMainLevel', detail: 'Main settlement interior', keywords: ['cydonia', 'mars', 'city'] },
+    {
+      label: 'Cydonia — Main Level',
+      value: 'CityCydoniaMainLevel',
+      detail: 'Main settlement interior',
+      keywords: ['cydonia', 'mars', 'city'],
+    },
   ],
 };
 
@@ -113,14 +153,29 @@ export const BOUNTY_FACTION_PICKER: ReferenceIdPicker = {
     { label: 'Crimson Fleet', value: '00010B30', detail: 'Bounty faction' },
     { label: 'Dazra Ship Services', value: '010973BF', detail: 'Shattered Space DLC bounty faction', keywords: ['dazra', 'vendor'] },
     { label: 'Ebbside Strikers', value: '0012DCA5', detail: 'Neon faction' },
-    { label: 'Freestar Collective / Rangers', value: '000638E5', detail: 'Freestar bounty faction', keywords: ['freestar collective', 'freestar rangers'] },
+    {
+      label: 'Freestar Collective / Rangers',
+      value: '000638E5',
+      detail: 'Freestar bounty faction',
+      keywords: ['freestar collective', 'freestar rangers'],
+    },
     { label: "House Va'ruun", value: '002758C5', detail: 'Base-game bounty faction', keywords: ['varuun'] },
-    { label: "House Va'ruun — Shattered Space", value: '0107BDB6', detail: 'Shattered Space DLC bounty faction', keywords: ['varuun', 'dazra'] },
+    {
+      label: "House Va'ruun — Shattered Space",
+      value: '0107BDB6',
+      detail: 'Shattered Space DLC bounty faction',
+      keywords: ['varuun', 'dazra'],
+    },
     { label: 'Red Mile', value: '002B209D', detail: 'Red Mile bounty faction' },
     { label: 'Ryujin Industries', value: '0026FDEA', detail: 'Neon / Ryujin bounty faction', keywords: ['neon'] },
     { label: 'Trade Authority', value: '0022E53D', detail: 'Trade Authority bounty faction' },
     { label: 'UC SysDef', value: '00052ADC', detail: 'United Colonies SysDef bounty faction', keywords: ['united colonies', 'sysdef'] },
-    { label: 'United Colonies / UC Vanguard', value: '0005BD93', detail: 'United Colonies bounty faction', keywords: ['united colonies', 'vanguard', 'uc'] },
+    {
+      label: 'United Colonies / UC Vanguard',
+      value: '0005BD93',
+      detail: 'United Colonies bounty faction',
+      keywords: ['united colonies', 'vanguard', 'uc'],
+    },
     { label: 'Xenofresh Corporation', value: '0022892D', detail: 'Xenofresh bounty faction' },
   ],
 };
@@ -136,7 +191,6 @@ export const CORE_COMPANION_PICKER: ReferenceIdPicker = {
     { label: 'Andreja', value: '000059A9', detail: 'Core affinity companion' },
   ],
 };
-
 
 export const WEATHER_PICKER: ReferenceIdPicker = {
   title: 'Select Weather',
@@ -155,7 +209,6 @@ export const WEATHER_PICKER: ReferenceIdPicker = {
   ],
 };
 
-
 export const FORM_TYPE_PICKER: ReferenceIdPicker = {
   title: 'Select Record Type',
   buttonLabel: 'Choose Type',
@@ -173,7 +226,12 @@ export const FORM_TYPE_PICKER: ReferenceIdPicker = {
     { label: 'Quests', value: 'QUST', detail: 'Quest records' },
     { label: 'Cells', value: 'CELL', detail: 'Cell records', keywords: ['location'] },
     { label: 'Ships / Generic Base Forms', value: 'GBFM', detail: 'Ship and generic base-form records', keywords: ['ship'] },
-    { label: 'Misc Items / Resources', value: 'MISC', detail: 'Miscellaneous item and resource records', keywords: ['resource', 'material'] },
+    {
+      label: 'Misc Items / Resources',
+      value: 'MISC',
+      detail: 'Miscellaneous item and resource records',
+      keywords: ['resource', 'material'],
+    },
     { label: 'Furniture', value: 'FURN', detail: 'Furniture and animation-marker records' },
   ],
 };

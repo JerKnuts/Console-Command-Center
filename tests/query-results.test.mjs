@@ -1,10 +1,10 @@
-import {parseBatchCommands} from '../src/views/console.command-center/main/command-syntax.ts';
-import {escapeHtml} from '../src/views/console.command-center/main/html.ts';
-import {createResultsView} from '../src/views/console.command-center/main/results-window.ts';
-import {CONFIRMED_READOUT_COMMANDS} from '../src/views/console.command-center/main/confirmed-readout-commands.ts';
-import {errorReportGuidance} from '../src/views/console.command-center/main/error-guidance.ts';
-import {ENGINE_COMMAND_LIBRARY} from '../src/views/console.command-center/main/engine-command-library.ts';
-import {reviewedReferenceNote} from '../src/views/console.command-center/main/reviewed-id-findings.ts';
+import { parseBatchCommands } from '../src/views/console.command-center/main/command-syntax.ts';
+import { escapeHtml } from '../src/views/console.command-center/main/html.ts';
+import { createResultsView } from '../src/views/console.command-center/main/results-window.ts';
+import { CONFIRMED_READOUT_COMMANDS } from '../src/views/console.command-center/main/confirmed-readout-commands.ts';
+import { errorReportGuidance } from '../src/views/console.command-center/main/error-guidance.ts';
+import { ENGINE_COMMAND_LIBRARY } from '../src/views/console.command-center/main/engine-command-library.ts';
+import { reviewedReferenceNote } from '../src/views/console.command-center/main/reviewed-id-findings.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,9 +17,18 @@ import { armorReferenceNote } from '../src/views/console.command-center/main/arm
 // engine values, focus trapping, and scrolling still need a browser/game test.
 import { idBrowserAction, idQuickAction } from '../src/views/console.command-center/main/id-actions.ts';
 const source = readFileSync(new URL('../src/views/console.command-center/main/main.ts', import.meta.url), 'utf8');
-const commandSource = readFileSync(new URL('../src/views/console.command-center/main/commands.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const untestedCommandSource = readFileSync(new URL('../src/views/console.command-center/main/untested-commands.ts', import.meta.url), 'utf8');
-const engineCommandSource = readFileSync(new URL('../src/views/console.command-center/main/engine-command-library.ts', import.meta.url), 'utf8');
+const commandSource = readFileSync(new URL('../src/views/console.command-center/main/commands.ts', import.meta.url), 'utf8').replace(
+  /\r\n/g,
+  '\n',
+);
+const untestedCommandSource = readFileSync(
+  new URL('../src/views/console.command-center/main/untested-commands.ts', import.meta.url),
+  'utf8',
+);
+const engineCommandSource = readFileSync(
+  new URL('../src/views/console.command-center/main/engine-command-library.ts', import.meta.url),
+  'utf8',
+);
 const engineCommandGeneratorSource = readFileSync(new URL('../scripts/build-engine-command-library.mjs', import.meta.url), 'utf8');
 const nativeSource = readFileSync(new URL('../native/src/main.cpp', import.meta.url), 'utf8');
 const commandBatchSource = readFileSync(new URL('../native/include/CommandBatches.h', import.meta.url), 'utf8');
@@ -36,61 +45,132 @@ const directQuerySource = readFileSync(new URL('../native/include/DirectQuery.h'
 const detailSource = readFileSync(new URL('../src/views/console.command-center/main/id-detail.ts', import.meta.url), 'utf8');
 const names = new Set(['executeConsole', 'executeCustomBatch', 'describe', 'readStringArray']);
 const functions = [...source.matchAll(/^(?:async )?function (\w+)\b[\s\S]*?^}/gm)]
-  .filter(match => names.has(match[1])).map(match => match[0]);
+  .filter((match) => names.has(match[1]))
+  .map((match) => match[0]);
 assert.equal(functions.length, names.size, 'All production handlers must be included');
 const js = stripTypeScriptTypes(functions.join('\n'));
 
-test('the next ten readouts use their requested titles and preserve zero and numeric results in popup/history',async()=>{
- const rows=[
-  ['engine-isweaponout-810','Is Weapon Out?',2],['engine-isweaponmagicout-648','Is Magic Out?',0],
-  ['engine-issneaking-833','Are They Sneaking?',0],['engine-isrunning-834','Are They Running?',1],
-  ['engine-isincombat-836','Are They In Combat?',1],['engine-getcombatstate-870','Combat State',2],
-  ['engine-isessential-901','Are They Essential?',1],['engine-getdistance-548','How Far Away Is It?',123.75],
-  ['engine-getlocked-552','Is It Locked?',2],['engine-getlocklevel-612','How Hard Is The Lock?',50],
- ];
- for(const [id,title,value] of rows){
-  const definition=CONFIRMED_READOUT_COMMANDS.find(c=>c.id===id);
-  assert.equal(definition.title,title);assert.equal(definition.captureOutput,true);assert.equal(definition.testStatus,'untested');
-  const command=definition.command.replace('{target}','player').replace('{arguments}','00005986');
-  const output=String(value),h=harness({ok:true,source:'direct',output});
-  await h.sandbox.executeConsole({command,definition});
-  assert.deepEqual(h.calls,['console.command-center.query']);assert.equal(h.sandbox.resultsDialog.open,true);
-  assert.equal(h.sandbox.resultsOutput.textContent,output);assert.equal(h.entries[0].message,'Result: '+output);
-  assert.ok(!ENGINE_COMMAND_LIBRARY.some(c=>c.id===id));
- }
+test('the next ten readouts use their requested titles and preserve zero and numeric results in popup/history', async () => {
+  const rows = [
+    ['engine-isweaponout-810', 'Is Weapon Out?', 2],
+    ['engine-isweaponmagicout-648', 'Is Magic Out?', 0],
+    ['engine-issneaking-833', 'Are They Sneaking?', 0],
+    ['engine-isrunning-834', 'Are They Running?', 1],
+    ['engine-isincombat-836', 'Are They In Combat?', 1],
+    ['engine-getcombatstate-870', 'Combat State', 2],
+    ['engine-isessential-901', 'Are They Essential?', 1],
+    ['engine-getdistance-548', 'How Far Away Is It?', 123.75],
+    ['engine-getlocked-552', 'Is It Locked?', 2],
+    ['engine-getlocklevel-612', 'How Hard Is The Lock?', 50],
+  ];
+  for (const [id, title, value] of rows) {
+    const definition = CONFIRMED_READOUT_COMMANDS.find((c) => c.id === id);
+    assert.equal(definition.title, title);
+    assert.equal(definition.captureOutput, true);
+    assert.equal(definition.testStatus, 'untested');
+    const command = definition.command.replace('{target}', 'player').replace('{arguments}', '00005986');
+    const output = String(value),
+      h = harness({ ok: true, source: 'direct', output });
+    await h.sandbox.executeConsole({ command, definition });
+    assert.deepEqual(h.calls, ['console.command-center.query']);
+    assert.equal(h.sandbox.resultsDialog.open, true);
+    assert.equal(h.sandbox.resultsOutput.textContent, output);
+    assert.equal(h.entries[0].message, 'Result: ' + output);
+    assert.ok(!ENGINE_COMMAND_LIBRARY.some((c) => c.id === id));
+  }
 });
 
 function harness(reply, rejection) {
   const entries = [];
   const elements = {
-    resultsTitle: {}, resultsCommand: {}, resultsStatus: { dataset: {}, setAttribute() {}, prepend() {} }, resultsOutput: {}, resultsIdActions: {},
-    inventoryResultsToolbar: {}, inventoryResults: {}, resultsFooter: {},
-    inventoryResultsSearch: { value: '' }, inventoryResultsSort: { value: 'type' },
+    resultsTitle: {},
+    resultsCommand: {},
+    resultsStatus: { dataset: {}, setAttribute() {}, prepend() {} },
+    resultsOutput: {},
+    resultsIdActions: {},
+    inventoryResultsToolbar: {},
+    inventoryResults: {},
+    resultsFooter: {},
+    inventoryResultsSearch: { value: '' },
+    inventoryResultsSort: { value: 'type' },
   };
   const calls = [];
   const payloads = [];
   const sandbox = {
-    ...elements, Error, console, errorReportGuidance, escapeHtml, parseBatchCommands, createLoadingRing() { return {}; },
-    localStorage: { getItem() { return null; }, setItem() {} },
-    resultsDialog: { open: false, showModal() { this.open = true; } },
-    window: { osfui: { async request(route, payload) { calls.push(route); payloads.push(payload); if (rejection) throw new Error(rejection); return typeof reply === 'function' ? reply(route, payload, calls.length) : reply; } } },
-    nativeBackendReady: true, executionCount: 0, lastCommand: '', activeView: 'Targets',
-    addActivity(execution, outcome, message) { entries.push({ ...execution, outcome, message }); },
-    setStatus(message, kind) { sandbox.status = { message, kind }; },
-    addRecent() {}, render() {}, loadQuestStatus: async () => {},
+    ...elements,
+    Error,
+    console,
+    errorReportGuidance,
+    escapeHtml,
+    parseBatchCommands,
+    createLoadingRing() {
+      return {};
+    },
+    localStorage: {
+      getItem() {
+        return null;
+      },
+      setItem() {},
+    },
+    resultsDialog: {
+      open: false,
+      showModal() {
+        this.open = true;
+      },
+    },
+    window: {
+      osfui: {
+        async request(route, payload) {
+          calls.push(route);
+          payloads.push(payload);
+          if (rejection) throw new Error(rejection);
+          return typeof reply === 'function' ? reply(route, payload, calls.length) : reply;
+        },
+      },
+    },
+    nativeBackendReady: true,
+    executionCount: 0,
+    lastCommand: '',
+    activeView: 'Targets',
+    addActivity(execution, outcome, message) {
+      entries.push({ ...execution, outcome, message });
+    },
+    setStatus(message, kind) {
+      sandbox.status = { message, kind };
+    },
+    addRecent() {},
+    render() {},
+    loadQuestStatus: async () => {},
   };
   // The production Results window, driven with stand-in page elements.
-  sandbox.showResults = createResultsView({
-    dialog: sandbox.resultsDialog, title: elements.resultsTitle, command: elements.resultsCommand, status: elements.resultsStatus,
-    idActions: elements.resultsIdActions, output: elements.resultsOutput, inventoryToolbar: elements.inventoryResultsToolbar,
-    inventorySearch: elements.inventoryResultsSearch, inventorySearchClear: {}, inventorySort: elements.inventoryResultsSort,
-    inventory: elements.inventoryResults, footer: elements.resultsFooter,
-  }, { createSpinner: () => ({}), syncSearchClear() {} }).show;
+  sandbox.showResults = createResultsView(
+    {
+      dialog: sandbox.resultsDialog,
+      title: elements.resultsTitle,
+      command: elements.resultsCommand,
+      status: elements.resultsStatus,
+      idActions: elements.resultsIdActions,
+      output: elements.resultsOutput,
+      inventoryToolbar: elements.inventoryResultsToolbar,
+      inventorySearch: elements.inventoryResultsSearch,
+      inventorySearchClear: {},
+      inventorySort: elements.inventoryResultsSort,
+      inventory: elements.inventoryResults,
+      footer: elements.resultsFooter,
+    },
+    { createSpinner: () => ({}), syncSearchClear() {} },
+  ).show;
   vm.createContext(sandbox);
   vm.runInContext(js, sandbox);
-  return { sandbox, entries, calls, payloads, async run(capture = true) {
-    await sandbox.executeConsole({ command: 'player.showinventory', definition: { title: 'Inventory', captureOutput: capture } });
-  } };
+  return {
+    sandbox,
+    entries,
+    calls,
+    payloads,
+    async run(capture = true) {
+      await sandbox.executeConsole({ command: 'player.showinventory', definition: { title: 'Inventory', captureOutput: capture } });
+    },
+  };
 }
 
 test('large inventory output stays intact in the window and saved entry, not status bar', async () => {
@@ -183,10 +263,7 @@ test('Custom Command uses a multiline batch editor and the sidebar has no redund
   assert.match(batchSource, /updateCustomCommandLineNumbers\(input, lineNumbers\)/);
   assert.match(batchSource, /syncCustomCommandLineNumbers\(input, lineNumbers\)/);
   assert.match(source, /if \(execution\?\.commands\) void executeCustomBatch\(execution\)/);
-  assert.deepEqual([...parseBatchCommands(' tgm\r\n\n# comment\n player.additem 0000ABF9 4 \n')], [
-    'tgm',
-    'player.additem 0000ABF9 4',
-  ]);
+  assert.deepEqual([...parseBatchCommands(' tgm\r\n\n# comment\n player.additem 0000ABF9 4 \n')], ['tgm', 'player.additem 0000ABF9 4']);
 });
 
 test('Custom Command batches use user-owned text files with refresh and legacy migration', () => {
@@ -202,7 +279,10 @@ test('Custom Command batches use user-owned text files with refresh and legacy m
   assert.match(commandBatchSource, /ch == '#' \|\| ch == ';'/);
   assert.match(commandBatchSource, /MoveFileExW\([\s\S]*?MOVEFILE_REPLACE_EXISTING/);
   assert.match(commandBatchSource, /IsReservedWindowsName/);
-  assert.match(styleSource, /\.custom-workspace \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/);
+  assert.match(
+    styleSource,
+    /\.custom-workspace \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/,
+  );
   assert.match(styleSource, /\.custom-form \{[^}]*grid-template-rows: minmax\(0, 1fr\) auto;[^}]*margin-top: 0;/);
   assert.match(styleSource, /\.custom-saved-entry-actions \{ display: flex;/);
   assert.match(styleSource, /\.custom-saved-list \{[^}]*flex: 1 1 auto;/);
@@ -237,14 +317,23 @@ test('ID Browser and Mod Browser records can be saved and reopened from Favorite
 });
 
 test('category selection has a complete orange outline', () => {
-  assert.match(styleSource, /\.navigation-categories \.nav-button\.is-active,[\s\S]*?border-color: var\(--ccc-orange\);[\s\S]*?box-shadow: inset 0 0 0 1px var\(--ccc-orange\);/);
+  assert.match(
+    styleSource,
+    /\.navigation-categories \.nav-button\.is-active,[\s\S]*?border-color: var\(--ccc-orange\);[\s\S]*?box-shadow: inset 0 0 0 1px var\(--ccc-orange\);/,
+  );
 });
 
 test('shared category sidebar gives long names more room and separates rows', () => {
   assert.match(styleSource, /\.workspace\s*\{[\s\S]*?grid-template-columns:\s*250px minmax\(0, 1fr\)/);
   assert.match(styleSource, /\.navigation-categories\s*\{[\s\S]*?gap:\s*1px/);
-  assert.match(styleSource, /\.navigation-categories \.nav-button\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) auto;[\s\S]*?height:\s*auto;[\s\S]*?min-height:\s*32px;[\s\S]*?align-items:\s*center;[\s\S]*?padding:\s*5px 11px;[\s\S]*?border-bottom-color:/);
-  assert.match(styleSource, /\.navigation-categories \.nav-button > span:first-child\s*\{[\s\S]*?display:\s*block;[\s\S]*?height:\s*auto;[\s\S]*?max-height:\s*none;[\s\S]*?line-height:\s*1\.35;[\s\S]*?white-space:\s*normal;[\s\S]*?overflow-wrap:\s*anywhere;[\s\S]*?text-align:\s*left/);
+  assert.match(
+    styleSource,
+    /\.navigation-categories \.nav-button\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) auto;[\s\S]*?height:\s*auto;[\s\S]*?min-height:\s*32px;[\s\S]*?align-items:\s*center;[\s\S]*?padding:\s*5px 11px;[\s\S]*?border-bottom-color:/,
+  );
+  assert.match(
+    styleSource,
+    /\.navigation-categories \.nav-button > span:first-child\s*\{[\s\S]*?display:\s*block;[\s\S]*?height:\s*auto;[\s\S]*?max-height:\s*none;[\s\S]*?line-height:\s*1\.35;[\s\S]*?white-space:\s*normal;[\s\S]*?overflow-wrap:\s*anywhere;[\s\S]*?text-align:\s*left/,
+  );
   assert.match(styleSource, /\.navigation-categories \.nav-count\s*\{[\s\S]*?align-self:\s*center;[\s\S]*?padding-top:\s*0/);
 });
 
@@ -257,9 +346,18 @@ test('all master-detail pages use the same right-panel width', () => {
 
 test('command, ID, and quest detail panes share the same full-height inset', () => {
   assert.match(styleSource, /--ccc-master-detail-top-inset:\s*7px/);
-  assert.match(styleSource, /\.command-list\.is-compact-command-layout[\s\S]*?height:\s*100%;[\s\S]*?box-sizing:\s*border-box;[\s\S]*?padding:\s*var\(--ccc-master-detail-top-inset\) 0 0;/);
-  assert.match(styleSource, /\.command-list\.is-quest-browser-layout\s*\{[\s\S]*?height:\s*100%;[\s\S]*?box-sizing:\s*border-box;[\s\S]*?padding:\s*var\(--ccc-master-detail-top-inset\) 0 0;/);
-  assert.match(styleSource, /\.id-browser-panel\s*\{[\s\S]*?height:\s*100%;[\s\S]*?box-sizing:\s*border-box;[\s\S]*?padding:\s*var\(--ccc-master-detail-top-inset\) 0 0;/);
+  assert.match(
+    styleSource,
+    /\.command-list\.is-compact-command-layout[\s\S]*?height:\s*100%;[\s\S]*?box-sizing:\s*border-box;[\s\S]*?padding:\s*var\(--ccc-master-detail-top-inset\) 0 0;/,
+  );
+  assert.match(
+    styleSource,
+    /\.command-list\.is-quest-browser-layout\s*\{[\s\S]*?height:\s*100%;[\s\S]*?box-sizing:\s*border-box;[\s\S]*?padding:\s*var\(--ccc-master-detail-top-inset\) 0 0;/,
+  );
+  assert.match(
+    styleSource,
+    /\.id-browser-panel\s*\{[\s\S]*?height:\s*100%;[\s\S]*?box-sizing:\s*border-box;[\s\S]*?padding:\s*var\(--ccc-master-detail-top-inset\) 0 0;/,
+  );
   for (const selector of ['command-detail-panel', 'id-browser-selection', 'quest-browser-selection']) {
     assert.match(styleSource, new RegExp(`\\.${selector}\\s*\\{[\\s\\S]*?height:\\s*100%;[\\s\\S]*?box-sizing:\\s*border-box;`));
   }
@@ -268,7 +366,10 @@ test('command, ID, and quest detail panes share the same full-height inset', () 
 test('page headers show browser names above the selected category without redundant summary text', () => {
   assert.match(source, /activeView === 'id-browser'[\s\S]*?\? 'ID BROWSER'/);
   assert.match(source, /activeView === 'quest-browser'[\s\S]*?\? 'QUEST BROWSER'/);
-  assert.match(source, /activeView === 'id-browser'\) return idBrowserCategory === 'all' \? 'All Included IDs' : activeIdBrowserCategory\(\)\.label/);
+  assert.match(
+    source,
+    /activeView === 'id-browser'\) return idBrowserCategory === 'all' \? 'All Included IDs' : activeIdBrowserCategory\(\)\.label/,
+  );
   assert.match(source, /activeView === 'quest-browser'\) return questView\.categoryTitle\(\)/);
   assert.match(source, /resultCount\.hidden = commandsPageActive/);
   assert.doesNotMatch(source, /Controller: LB\/RB pages/);
@@ -305,22 +406,52 @@ test('commands under investigation remain isolated in the user-facing WIP catego
   assert.match(untestedCommandSource, /id: 'untested-pick-ref',[\s\S]*?category: 'Targets',[\s\S]*?testStatus: 'verified'/);
   assert.match(untestedCommandSource, /testStatus: 'failed'/);
   assert.match(untestedCommandSource, /intakeGroup: 'Executed — Effect Unconfirmed'/);
-  assert.match(untestedCommandSource, /id: 'untested-reload-climate'[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Blocked — Known Crash'/);
-  assert.match(untestedCommandSource, /id: 'untested-save-game'[\s\S]*?testStatus: 'failed'[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Executed — Issues'/);
-  assert.match(untestedCommandSource, /id: 'untested-load-game'[\s\S]*?testStatus: 'failed'[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Executed — Issues'/);
-  assert.match(commandSource, /id: 'add-item-mod'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'inconclusive'[\s\S]*?intakeGroup: 'Executed — Effect Unconfirmed'/);
-  assert.match(commandSource, /id: 'remove-item-mod'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'inconclusive'[\s\S]*?intakeGroup: 'Executed — Effect Unconfirmed'/);
-  assert.match(commandSource, /id: 'start-quest'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'needs-adjustment'[\s\S]*?intakeGroup: 'Executed — Issues'/);
-  assert.match(commandSource, /id: 'stop-actor-combat'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'needs-adjustment'[\s\S]*?intakeGroup: 'Executed — Issues'/);
-  assert.match(commandSource, /id: 'mark-ref-for-delete'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'untested'[\s\S]*?intakeGroup: 'Script Functions'/);
+  assert.match(
+    untestedCommandSource,
+    /id: 'untested-reload-climate'[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Blocked — Known Crash'/,
+  );
+  assert.match(
+    untestedCommandSource,
+    /id: 'untested-save-game'[\s\S]*?testStatus: 'failed'[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Executed — Issues'/,
+  );
+  assert.match(
+    untestedCommandSource,
+    /id: 'untested-load-game'[\s\S]*?testStatus: 'failed'[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Executed — Issues'/,
+  );
+  assert.match(
+    commandSource,
+    /id: 'add-item-mod'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'inconclusive'[\s\S]*?intakeGroup: 'Executed — Effect Unconfirmed'/,
+  );
+  assert.match(
+    commandSource,
+    /id: 'remove-item-mod'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'inconclusive'[\s\S]*?intakeGroup: 'Executed — Effect Unconfirmed'/,
+  );
+  assert.match(
+    commandSource,
+    /id: 'start-quest'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'needs-adjustment'[\s\S]*?intakeGroup: 'Executed — Issues'/,
+  );
+  assert.match(
+    commandSource,
+    /id: 'stop-actor-combat'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'needs-adjustment'[\s\S]*?intakeGroup: 'Executed — Issues'/,
+  );
+  assert.match(
+    commandSource,
+    /id: 'mark-ref-for-delete'[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'untested'[\s\S]*?intakeGroup: 'Script Functions'/,
+  );
   assert.match(commandSource, /id: 'search-form-ids'[\s\S]*?category: 'Inventory'[\s\S]*?testStatus: 'verified'/);
   assert.match(commandSource, /id: 'search-form-ids-by-type'[\s\S]*?category: 'Inventory'[\s\S]*?testStatus: 'verified'/);
 });
 
 test('paired speech overrides share compact stacked-action cards', () => {
-  assert.match(commandSource, /id: 'speech-success-on'[\s\S]*?title: 'Speech Challenge Success'[\s\S]*?executeLabel: 'Always Succeed'[\s\S]*?secondaryAction: \{[\s\S]*?label: 'Restore Normal'[\s\S]*?command: 'setforcespeechchallengealwayssucceed 0'/);
+  assert.match(
+    commandSource,
+    /id: 'speech-success-on'[\s\S]*?title: 'Speech Challenge Success'[\s\S]*?executeLabel: 'Always Succeed'[\s\S]*?secondaryAction: \{[\s\S]*?label: 'Restore Normal'[\s\S]*?command: 'setforcespeechchallengealwayssucceed 0'/,
+  );
   assert.doesNotMatch(commandSource, /id: 'speech-success-off'/);
-  assert.match(commandSource, /id: 'untested-force-speech-fail'[\s\S]*?title: 'Speech Challenge Failure'[\s\S]*?category: 'Gameplay'[\s\S]*?executeLabel: 'Always Fail'[\s\S]*?secondaryAction: \{[\s\S]*?label: 'Restore Normal'[\s\S]*?command: 'setforcespeechchallengealwaysfail 0'[\s\S]*?testStatus: 'verified'/);
+  assert.match(
+    commandSource,
+    /id: 'untested-force-speech-fail'[\s\S]*?title: 'Speech Challenge Failure'[\s\S]*?category: 'Gameplay'[\s\S]*?executeLabel: 'Always Fail'[\s\S]*?secondaryAction: \{[\s\S]*?label: 'Restore Normal'[\s\S]*?command: 'setforcespeechchallengealwaysfail 0'[\s\S]*?testStatus: 'verified'/,
+  );
   assert.doesNotMatch(untestedCommandSource, /id: 'untested-force-speech-fail'/);
   assert.doesNotMatch(untestedCommandSource, /id: 'untested-restore-speech-fail'/);
   assert.match(source, /command\.secondaryAction \? ' command-card--dual-action'/);
@@ -328,7 +459,10 @@ test('paired speech overrides share compact stacked-action cards', () => {
   assert.match(source, /aria-pressed="\$\{selectedAction === 'secondary'\}"/);
   assert.match(source, /const selectedCommandActions = new Map<string, CommandActionChoice>\(\)/);
   assert.match(source, /const armedCommandActions = new Map<string, CommandActionChoice>\(\)/);
-  assert.match(source, /requestedAction !== selectedCommandAction\(command\)[\s\S]*?selectedCommandActions\.set\(command\.id, requestedAction\)[\s\S]*?selectCommand\(command\.id\)/);
+  assert.match(
+    source,
+    /requestedAction !== selectedCommandAction\(command\)[\s\S]*?selectedCommandActions\.set\(command\.id, requestedAction\)[\s\S]*?selectCommand\(command\.id\)/,
+  );
   assert.match(source, /armedCommandActions\.get\(command\.id\) !== requestedAction[\s\S]*?Select it again to review and execute it/);
   assert.match(source, /Double-click the highlighted action to execute it/);
   assert.match(styleSource, /\.command-action-note\s*\{/);
@@ -345,14 +479,20 @@ test('command views use a compact title list with one selected detail panel', ()
   assert.match(source, /function renderCommandDetail\(command: CommandDefinition \| undefined\)/);
   assert.match(source, /renderCommandCard\(command, true\)/);
   assert.match(source, /commandList\.classList\.toggle\('is-compact-command-layout'/);
-  assert.match(styleSource, /\.command-list\.is-compact-command-layout[\s\S]*?grid-template-columns: minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\)/);
+  assert.match(
+    styleSource,
+    /\.command-list\.is-compact-command-layout[\s\S]*?grid-template-columns: minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\)/,
+  );
   assert.match(styleSource, /\.command-list-row \{[\s\S]*?min-height: 32px/);
   assert.match(styleSource, /\.command-detail-panel \{/);
   assert.match(styleSource, /\.command-detail-panel \{[\s\S]*?grid-template-rows: auto minmax\(0, 1fr\);[\s\S]*?overflow: hidden/);
   assert.match(styleSource, /\.command-detail-panel \.command-inputs \{[\s\S]*?margin-top: auto/);
   assert.match(styleSource, /\.command-detail-panel \.command-action-pair \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(styleSource, /\.command-detail-panel \.command-action-pair \.execute-button \{[\s\S]*?min-width: 0/);
-  assert.match(styleSource, /\.command-detail-panel \.command-card--dual-action \.command-actions \{[\s\S]*?grid-template-columns: 36px minmax\(100px, auto\) minmax\(0, 1fr\)/);
+  assert.match(
+    styleSource,
+    /\.command-detail-panel \.command-card--dual-action \.command-actions \{[\s\S]*?grid-template-columns: 36px minmax\(100px, auto\) minmax\(0, 1fr\)/,
+  );
   assert.match(source, /data-add-to-batch=/);
   assert.match(source, /function appendCommandToBatch\(command: CommandDefinition\)/);
   assert.match(styleSource, /\.command-card \.command-actions > \.favorite-button,[\s\S]*?height: var\(--osf-control-h\)/);
@@ -384,7 +524,9 @@ test('sidebar categories follow the selected Commands, ID Browser, Mod Browser, 
 });
 
 test('the complete engine command reference is lazy-loaded into grouped Untested pages', () => {
-  const recordMatch = engineCommandSource.match(/const ENGINE_COMMAND_RECORDS = JSON\.parse\(String\.raw`([\s\S]*?)`\) as EngineCommandRecord\[\];/);
+  const recordMatch = engineCommandSource.match(
+    /const ENGINE_COMMAND_RECORDS = JSON\.parse\(String\.raw`([\s\S]*?)`\) as EngineCommandRecord\[\];/,
+  );
   assert.ok(recordMatch, 'generated engine command records must remain readable');
   const records = JSON.parse(recordMatch[1]);
   assert.equal(records.length, 1513);
@@ -396,18 +538,30 @@ test('the complete engine command reference is lazy-loaded into grouped Untested
   assert.match(source, /import\('\.\/engine-command-library'\)/);
   assert.match(source, /entries\.map\(\(entry\) => compact \? renderCommandListRow\(entry\) : renderCommandCard\(entry\)\)/);
   assert.doesNotMatch(source, /data-untested-more|untested-show-more/);
-  assert.match(source, /'Executed — Effect Unconfirmed'[\s\S]*'Blocked — Known Crash'[\s\S]*'Engine Console Commands'[\s\S]*'Script Functions'/);
+  assert.match(
+    source,
+    /'Executed — Effect Unconfirmed'[\s\S]*'Blocked — Known Crash'[\s\S]*'Engine Console Commands'[\s\S]*'Script Functions'/,
+  );
   assert.match(source, /ENGINE_COMMAND_LIBRARY_TOTAL/);
   assert.match(engineCommandSource, /category: 'Untested'/);
-  assert.match(engineCommandSource, /const PROMOTED_ENGINE_COMMANDS = new Set\([\s\S]*?'picknextactor'[\s\S]*?'picknextref'[\s\S]*?'pickrefbyid'[\s\S]*?'show1stperson'[\s\S]*?'toggleanimations'[\s\S]*?'togglegamepause'[\s\S]*?'togglehandsculled'[\s\S]*?'usenearestteleportdoor'/);
-  assert.match(engineCommandSource, /testStatus: globalArgumentIssue \? 'needs-adjustment' : knownIssue \? 'failed' : knownCrashReason \? 'failed' : verifiedReadOnlyReason \? 'verified' : effectUnconfirmedReason \? 'inconclusive' : 'untested'/);
+  assert.match(
+    engineCommandSource,
+    /const PROMOTED_ENGINE_COMMANDS = new Set\([\s\S]*?'picknextactor'[\s\S]*?'picknextref'[\s\S]*?'pickrefbyid'[\s\S]*?'show1stperson'[\s\S]*?'toggleanimations'[\s\S]*?'togglegamepause'[\s\S]*?'togglehandsculled'[\s\S]*?'usenearestteleportdoor'/,
+  );
+  assert.match(
+    engineCommandSource,
+    /testStatus: globalArgumentIssue \? 'needs-adjustment' : knownIssue \? 'failed' : knownCrashReason \? 'failed' : verifiedReadOnlyReason \? 'verified' : effectUnconfirmedReason \? 'inconclusive' : 'untested'/,
+  );
   assert.match(engineCommandSource, /toggleborders:[\s\S]*?togglematerialgeometry:[\s\S]*?togglevolumegeometry:/);
   assert.match(engineCommandSource, /label: 'Optional Arguments'/);
   assert.match(engineCommandSource, /label: 'Optional Target \/ Prefix'/);
   assert.match(engineCommandSource, /unavailableReason: knownCrashReason[\s\S]*?: requiresCredentials/);
   assert.match(engineCommandGeneratorSource, /section !== 'Console Commands' && section !== 'Script Functions'/);
   assert.doesNotMatch(commandSource, /from '\.\/engine-command-library'/);
-  assert.match(engineCommandSource, /const CAPTURED_ENGINE_COMMANDS = new Set\([\s\S]*?'getselectedref'[\s\S]*?'showanim'[\s\S]*?'showinventory'/);
+  assert.match(
+    engineCommandSource,
+    /const CAPTURED_ENGINE_COMMANDS = new Set\([\s\S]*?'getselectedref'[\s\S]*?'showanim'[\s\S]*?'showinventory'/,
+  );
   assert.match(engineCommandSource, /const TARGETED_ENGINE_COMMANDS = new Set\([\s\S]*?'showanim'[\s\S]*?'toggledetectionstats'/);
   assert.match(engineCommandSource, /captureOutput: CAPTURED_ENGINE_COMMANDS\.has\(normalizedName\)/);
   assert.match(engineCommandSource, /command: acceptsTargetPrefix \? `\{target\}\$\{name\} \{arguments\}`/);
@@ -420,9 +574,15 @@ test('page searches span every category in Commands, ID Browser, and Quest Brows
   assert.match(source, /commandMatches\(command, untestedQuery\)/);
   assert.match(source, /if \(activeView === 'commands' && commandCategory === 'Untested'\) untestedQuery = query/);
   assert.match(source, /search\.value = view === 'commands' && commandCategory === 'Untested' \? untestedQuery : ''/);
-  assert.match(source, /activeView === 'commands' && commandCategory === 'Untested'[\s\S]*?'Search WIP name, command, or description\.\.\.'/);
+  assert.match(
+    source,
+    /activeView === 'commands' && commandCategory === 'Untested'[\s\S]*?'Search WIP name, command, or description\.\.\.'/,
+  );
   assert.match(source, /const searchAllMods = activeView === 'mod-browser'/);
-  assert.match(source, /const browserScopeMatches = query \? \(searchAllMods \|\| categoryMatches\) : categoryMatches && recordTypeMatches/);
+  assert.match(
+    source,
+    /const browserScopeMatches = query \? \(searchAllMods \|\| categoryMatches\) : categoryMatches && recordTypeMatches/,
+  );
   assert.doesNotMatch(source, /data-untested-search|data-clear-untested-search/);
   assert.doesNotMatch(source, /searchWrap\.hidden = [^;]*commandCategory === 'Untested'/);
   assert.match(source, /if \(activeView === 'commands' && \(commandCategory === 'Untested' \|\| query\) && !engineCommandLibraryLoaded\)/);
@@ -440,7 +600,10 @@ test('optional engine arguments may be blank without leaving command placeholder
 test('Custom Command batches execute one line at a time', async () => {
   const h = harness((_route, payload) => ({ ok: true, command: payload.consoleCommand }));
   await h.sandbox.executeCustomBatch({ command: 'tgm\nplayer.additem 0000ABF9 4', commands: ['tgm', 'player.additem 0000ABF9 4'] });
-  assert.deepEqual(h.payloads.map((payload) => payload.consoleCommand), ['tgm', 'player.additem 0000ABF9 4']);
+  assert.deepEqual(
+    h.payloads.map((payload) => payload.consoleCommand),
+    ['tgm', 'player.additem 0000ABF9 4'],
+  );
   assert.equal(h.entries.length, 2);
   assert.equal(h.sandbox.status.kind, 'success');
   assert.match(source, /for \(let index = 0; index < commands\.length; index \+= 1\)/);
@@ -460,7 +623,10 @@ test('Custom Command batches stop at the first reported error', async () => {
     return { ok: true, command: payload.consoleCommand };
   });
   await h.sandbox.executeCustomBatch({ command: 'first\nsecond\nthird', commands: ['first', 'second', 'third'] });
-  assert.deepEqual(h.payloads.map((payload) => payload.consoleCommand), ['first', 'second']);
+  assert.deepEqual(
+    h.payloads.map((payload) => payload.consoleCommand),
+    ['first', 'second'],
+  );
   assert.equal(h.entries.length, 2);
   assert.equal(h.entries[1].outcome, 'error');
   assert.match(h.sandbox.status.message, /Batch stopped at command 2 of 3: Rejected by game/);
@@ -519,7 +685,10 @@ test('main view and popup surfaces are opaque', () => {
 });
 
 test('all editable value inputs select their contents on click', () => {
-  assert.match(source, /document\.addEventListener\('click',[\s\S]*?closest<HTMLInputElement>\('input\.osf-input'\)[\s\S]*?input\.select\(\)/);
+  assert.match(
+    source,
+    /document\.addEventListener\('click',[\s\S]*?closest<HTMLInputElement>\('input\.osf-input'\)[\s\S]*?input\.select\(\)/,
+  );
   assert.match(source, /input\.type === 'number' \? 'text' : input\.type/);
   assert.match(source, /data-value-type=/);
 });
@@ -531,13 +700,33 @@ test('document-targeted native Escape closes only the Results window', () => {
   let prevented = false;
   let stopped = false;
   const sandbox = {
-    document: { querySelector() { return null; } },
-    resultsDialog: { open: true, close() { closed++; this.open = false; } },
-    closeCurrentView() { assert.fail('Escape must not close CCC while Results is open'); },
+    document: {
+      querySelector() {
+        return null;
+      },
+    },
+    resultsDialog: {
+      open: true,
+      close() {
+        closed++;
+        this.open = false;
+      },
+    },
+    closeCurrentView() {
+      assert.fail('Escape must not close CCC while Results is open');
+    },
   };
   vm.createContext(sandbox);
   vm.runInContext(stripTypeScriptTypes(`function handleKey(event: KeyboardEvent) {${body}}`), sandbox);
-  sandbox.handleKey({ key: 'Escape', preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+  sandbox.handleKey({
+    key: 'Escape',
+    preventDefault() {
+      prevented = true;
+    },
+    stopPropagation() {
+      stopped = true;
+    },
+  });
   assert.equal(closed, 1);
   assert.ok(prevented && stopped);
 });
@@ -551,10 +740,7 @@ test('ID Browser does not expose the unsafe native loaded-form search route', ()
 
 test('expanded packaged catalog has normalized unique IDs and labeled expansion records', () => {
   const ids = [...idCatalogSource.matchAll(/value: '([0-9A-F]{8})'/g)].map((match) => match[1]);
-  const pickerCatalog = referenceIdSource.slice(
-    referenceIdSource.indexOf('export const BOUNTY_FACTION_PICKER'),
-    referenceIdSource.length,
-  );
+  const pickerCatalog = referenceIdSource.slice(referenceIdSource.indexOf('export const BOUNTY_FACTION_PICKER'), referenceIdSource.length);
   const pickerIds = [...pickerCatalog.matchAll(/value: '([0-9A-F]{8})'/g)].map((match) => match[1]);
   assert.equal(ids.length, 345);
   assert.equal(new Set(ids).size, ids.length);
@@ -609,15 +795,15 @@ test('perk, power, and effect commands use filtered ID Browser selection', () =>
   assert.match(source, /pickerCategories\.includes\(entry\.category\)/);
   assert.match(source, /: results\.map\(renderResultRow\)\.join\(''\)/);
   assert.match(source, /id-browser-panel\$\{activeCatalogPicker\?\.browser === 'id' \? ' is-selecting' : ''\}/);
-  assert.match(styleSource, /\.id-browser-panel\.is-selecting(?:,\s*\.id-browser-panel\.has-log-item)?\s*\{[\s\S]*?grid-template-rows:\s*auto minmax\(0, 1fr\);/);
+  assert.match(
+    styleSource,
+    /\.id-browser-panel\.is-selecting(?:,\s*\.id-browser-panel\.has-log-item)?\s*\{[\s\S]*?grid-template-rows:\s*auto minmax\(0, 1fr\);/,
+  );
   assert.equal((idCatalogSource.match(/category: 'Powers'/g) ?? []).length, 24);
   assert.equal((idCatalogSource.match(/category: 'Effects'/g) ?? []).length, 6);
   assert.match(idCatalogSource, /label: 'Anti-Gravity Field', value: '002BACBA'/);
   assert.match(idCatalogSource, /label: 'Poor Air Quality', value: '00163FE7'/);
-  const effects = idCatalogSource.slice(
-    idCatalogSource.indexOf('// ENVIRONMENTAL EFFECTS'),
-    idCatalogSource.indexOf('// AMMO'),
-  );
+  const effects = idCatalogSource.slice(idCatalogSource.indexOf('// ENVIRONMENTAL EFFECTS'), idCatalogSource.indexOf('// AMMO'));
   assert.doesNotMatch(effects, /action: 'addspell'/);
 });
 
@@ -644,7 +830,10 @@ test('ID Browser list interactions preserve scroll', () => {
 
 test('ID Browser uses a compact title list with a selected information panel', () => {
   assert.match(source, /class="id-browser-workspace"/);
-  assert.match(styleSource, /\.id-browser-workspace\s*\{[\s\S]*?grid-template-columns:\s*minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/);
+  assert.match(
+    styleSource,
+    /\.id-browser-workspace\s*\{[\s\S]*?grid-template-columns:\s*minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/,
+  );
   assert.match(styleSource, /\.id-browser-category-contents/);
   assert.match(styleSource, /\.id-browser-row\s*\{[\s\S]*?min-height:\s*30px;/);
 });
@@ -683,7 +872,9 @@ test('ID Browser quick actions build item, weather, and cell commands', () => {
   assert.match(detailSource, /class="id-browser-add-row"/);
   assert.match(styleSource, /\.id-browser-add-row\s*\{[\s\S]*?grid-template-columns:/);
   let requested;
-  const run = (entry, quantity) => { requested = idQuickAction(entry, quantity); };
+  const run = (entry, quantity) => {
+    requested = idQuickAction(entry, quantity);
+  };
   const medPack = { label: 'Med Pack', value: '0000ABF9', type: 'ALCH', category: 'Aid', action: 'additem' };
   const book = { label: 'DarkStar Changelog', value: '5800874B', type: 'BOOK', category: 'Books & Notes' };
   const ship = { label: 'Abyss Trekker', value: '000F31DB', type: 'GBFM', category: 'Ships & Base Forms', action: 'spawn' };
@@ -715,9 +906,9 @@ test('ID Browser quick actions build item, weather, and cell commands', () => {
   assert.equal(requested.definition.category, 'World');
   assert.equal(requested.definition.testStatus, 'verified');
   assert.equal(requested.definition.risk, 'danger');
-  assert.equal(requested.definition.closeBeforeExecute,true);
-  assert.equal(requested.definition.verifyInGame,true);
-  assert.match(commandSource.match(/id: 'center-on-cell',[\s\S]*?inputs:/)[0],/closeBeforeExecute: true/);
+  assert.equal(requested.definition.closeBeforeExecute, true);
+  assert.equal(requested.definition.verifyInGame, true);
+  assert.match(commandSource.match(/id: 'center-on-cell',[\s\S]*?inputs:/)[0], /closeBeforeExecute: true/);
   assert.equal(idBrowserAction(location), null);
   assert.match(detailSource, /\? 'Change Weather'/);
   assert.match(detailSource, /\? 'Teleport Here'/);
@@ -731,7 +922,10 @@ test('known-broken command cards are unavailable at both render and execution bo
   assert.match(source, /if \(execution\.definition\?\.unavailableReason\)/);
   assert.match(source, /class="availability-popover is-danger" role="tooltip"/);
   assert.match(source, /<code>\$\{escapeHtml\(command\.command\)\}<\/code>/);
-  assert.match(source, /const executeControl = unavailable[\s\S]*?<button class="osf-btn osf-btn--osf-accent execute-button" type="button" disabled>Unavailable<\/button>/);
+  assert.match(
+    source,
+    /const executeControl = unavailable[\s\S]*?<button class="osf-btn osf-btn--osf-accent execute-button" type="button" disabled>Unavailable<\/button>/,
+  );
   assert.match(source, /<span class="command-heading-tags">\$\{testTag\}<\/span>/);
   assert.doesNotMatch(source, /command-availability-tag">UNAVAILABLE/);
   assert.match(styleSource, /\.availability-wrap:hover \.availability-popover/);
@@ -741,9 +935,12 @@ test('known-broken command cards are unavailable at both render and execution bo
 
 test('reference scale blocks both native adapters after the direct getter also crashed', () => {
   const start = commandSource.indexOf("id: 'inspect-ref-scale'");
-  const end = commandSource.indexOf("\n  {\n    id:", start);
+  const end = commandSource.indexOf('\n  {\n    id:', start);
   const commandBlock = commandSource.slice(start, end);
-  assert.match(commandBlock, /category: 'Untested',[\s\S]*?captureOutput: true,[\s\S]*?testStatus: 'failed',[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Blocked — Known Crash'/);
+  assert.match(
+    commandBlock,
+    /category: 'Untested',[\s\S]*?captureOutput: true,[\s\S]*?testStatus: 'failed',[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Blocked — Known Crash'/,
+  );
   assert.match(directQuerySource, /reference->scale \* 0\.01f/);
   assert.match(directQuerySource, /if \(operation == "getopenstate"\)/);
   assert.doesNotMatch(directQuerySource, /reference->GetScale\(\)/);
@@ -751,9 +948,12 @@ test('reference scale blocks both native adapters after the direct getter also c
 
 test('current quest targets are blocked after the console-history path proved impractical', () => {
   const start = commandSource.indexOf("id: 'show-current-quest-targets'");
-  const end = commandSource.indexOf("\n  {\n    id:", start);
+  const end = commandSource.indexOf('\n  {\n    id:', start);
   const commandBlock = commandSource.slice(start, end);
-  assert.match(commandBlock, /category: 'Untested',[\s\S]*?command: 'sqt',[\s\S]*?closeBeforeExecute: true,[\s\S]*?testStatus: 'needs-adjustment',[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Executed — Issues'/);
+  assert.match(
+    commandBlock,
+    /category: 'Untested',[\s\S]*?command: 'sqt',[\s\S]*?closeBeforeExecute: true,[\s\S]*?testStatus: 'needs-adjustment',[\s\S]*?unavailableReason:[\s\S]*?intakeGroup: 'Executed — Issues'/,
+  );
   assert.doesNotMatch(commandBlock, /captureOutput: true/);
 });
 
@@ -806,20 +1006,32 @@ test('effective-total commands use the native preview-and-apply route', () => {
 });
 
 test('newly verified carry weight, interior gravity, and actor behavior controls remain available', () => {
-  assert.match(commandSource, /id: 'set-carry-weight-total',[\s\S]*?ccc\.seteffectivetotal player CarryWeight \{value\}[\s\S]*?effectiveTotal: true/);
+  assert.match(
+    commandSource,
+    /id: 'set-carry-weight-total',[\s\S]*?ccc\.seteffectivetotal player CarryWeight \{value\}[\s\S]*?effectiveTotal: true/,
+  );
   assert.match(commandSource, /id: 'set-interior-gravity',[\s\S]*?command: 'setgravityscale \{value\}'[\s\S]*?Interior cells only/);
   assert.match(commandSource, /id: 'reevaluate-actor-package',[\s\S]*?command: '\{refId\}\.evp'[\s\S]*?testStatus: 'verified'/);
 });
 
 test('Quest Browser contains every extracted base-game and Shattered Space quest stage', () => {
-  const entries = [...questBrowserSource.matchAll(/"questId":\s*"([0-9A-F]{8})",\s*"stages":\s*\[([\s\S]*?)\],\s*"source":\s*"([^"]+)"/g)]
-    .map((match) => ({
-      id: match[1],
-      stages: match[2].split(',').map((value) => value.trim()).filter(Boolean).map(Number).filter(Number.isInteger),
-      source: match[3],
-    }));
+  const entries = [
+    ...questBrowserSource.matchAll(/"questId":\s*"([0-9A-F]{8})",\s*"stages":\s*\[([\s\S]*?)\],\s*"source":\s*"([^"]+)"/g),
+  ].map((match) => ({
+    id: match[1],
+    stages: match[2]
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map(Number)
+      .filter(Number.isInteger),
+    source: match[3],
+  }));
   assert.equal(entries.length, 2568);
-  assert.equal(entries.reduce((total, entry) => total + entry.stages.length, 0), 19061);
+  assert.equal(
+    entries.reduce((total, entry) => total + entry.stages.length, 0),
+    19061,
+  );
   assert.equal(entries.filter((entry) => entry.source === 'Base Game').length, 2077);
   assert.equal(entries.filter((entry) => entry.source === 'Shattered Space').length, 241);
   assert.equal(new Set(entries.map((entry) => `${entry.source}:${entry.id}`)).size, entries.length);
@@ -842,7 +1054,10 @@ test('Shattered Space quest names use only the Shattered Space localization tabl
 
 test('Quest Browser keeps its two scrolling panes and is reachable from the navigation', () => {
   assert.match(source, /data-view="quest-browser"/);
-  assert.match(styleSource, /\.quest-browser-workspace\s*\{[\s\S]*?grid-template-columns:\s*minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/);
+  assert.match(
+    styleSource,
+    /\.quest-browser-workspace\s*\{[\s\S]*?grid-template-columns:\s*minmax\(260px, 1fr\) minmax\(var\(--ccc-detail-pane-min-width\), var\(--ccc-detail-pane-width\)\);/,
+  );
   assert.match(styleSource, /\.quest-browser-list\s*\{[\s\S]*?overflow-y:\s*auto;/);
   assert.match(styleSource, /\.quest-browser-selection-scroll\s*\{[\s\S]*?overflow-y:\s*auto;/);
   assert.match(styleSource, /\.quest-browser-row\s*\{[\s\S]*?min-height:\s*30px;/);
@@ -912,64 +1127,136 @@ test('verified sky and closest-actor commands leave prepared intake', () => {
   assert.match(commandSource, /id: 'select-closest-actor',[\s\S]*?command: 'PickClosestActor',[\s\S]*?testStatus: 'verified'/);
   assert.doesNotMatch(untestedCommandSource, /\['toggle-sky'/);
   assert.doesNotMatch(untestedCommandSource, /id: 'untested-pick-closest-actor'/);
-  assert.match(engineCommandSource, /togglecollisiongeometry: 'In-game v0\.3\.11 testing produced no visible collision-geometry overlay\.'/);
-  assert.match(engineCommandSource, /setcamerafov: 'In-game v0\.3\.11 testing at 90 and 75 degrees produced no visible field-of-view change\.'/);
+  assert.match(
+    engineCommandSource,
+    /togglecollisiongeometry: 'In-game v0\.3\.11 testing produced no visible collision-geometry overlay\.'/,
+  );
+  assert.match(
+    engineCommandSource,
+    /setcamerafov: 'In-game v0\.3\.11 testing at 90 and 75 degrees produced no visible field-of-view change\.'/,
+  );
   assert.match(engineCommandSource, /showsubtitle: 'Testing ShowSubtitle 0 hid all subtitles/);
 });
 
 test('verified quest reads remain available and experimental ship spawning is explicitly restored', () => {
   assert.match(commandSource, /id: 'get-quest-stage',[\s\S]*?testStatus: 'verified'/);
   assert.match(commandSource, /id: 'show-quest-stages',[\s\S]*?testStatus: 'verified'/);
-  assert.match(commandSource, /id: 'spawn-ship',[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'untested'[\s\S]*?intakeGroup: 'Script Functions'/);
+  assert.match(
+    commandSource,
+    /id: 'spawn-ship',[\s\S]*?category: 'Untested'[\s\S]*?testStatus: 'untested'[\s\S]*?intakeGroup: 'Script Functions'/,
+  );
   assert.match(commandSource, /boarding ramp inaccessible/);
 });
 
-
-test('October 23 confirmed console reads use the Results popup and retain exact zero/output in Activity Log',async()=>{
- const names=['getsfseversion','getcurrentcell','getlevel','getscale','getdead','getdisabled','getsleeping','getitemcount','getgold','getvalue','israining','issnowing','getrandompercent','getstartingpos'];
- for(const name of names){
-  const definition=CONFIRMED_READOUT_COMMANDS.find(c=>c.command.replace('{target}.','').toLowerCase().split(' ')[0]===name);assert.ok(definition,name);assert.equal(definition.captureOutput,true,name);assert.notEqual(definition.testStatus,'verified',name);
-  const output=['getdead','getdisabled','getsleeping','israining','issnowing'].includes(name)?'0':name+' >> 42';const h=harness({ok:true,output});
-  await h.sandbox.executeConsole({command:(definition.command.startsWith('{target}.')?'player.':'')+name,definition});
-  assert.deepEqual(h.calls,['console.command-center.query']);assert.equal(h.sandbox.resultsDialog.open,true);assert.equal(h.sandbox.resultsOutput.textContent,output);assert.equal(h.entries[0].message,'Result: '+output);
- }
+test('October 23 confirmed console reads use the Results popup and retain exact zero/output in Activity Log', async () => {
+  const names = [
+    'getsfseversion',
+    'getcurrentcell',
+    'getlevel',
+    'getscale',
+    'getdead',
+    'getdisabled',
+    'getsleeping',
+    'getitemcount',
+    'getgold',
+    'getvalue',
+    'israining',
+    'issnowing',
+    'getrandompercent',
+    'getstartingpos',
+  ];
+  for (const name of names) {
+    const definition = CONFIRMED_READOUT_COMMANDS.find((c) => c.command.replace('{target}.', '').toLowerCase().split(' ')[0] === name);
+    assert.ok(definition, name);
+    assert.equal(definition.captureOutput, true, name);
+    assert.notEqual(definition.testStatus, 'verified', name);
+    const output = ['getdead', 'getdisabled', 'getsleeping', 'israining', 'issnowing'].includes(name) ? '0' : name + ' >> 42';
+    const h = harness({ ok: true, output });
+    await h.sandbox.executeConsole({ command: (definition.command.startsWith('{target}.') ? 'player.' : '') + name, definition });
+    assert.deepEqual(h.calls, ['console.command-center.query']);
+    assert.equal(h.sandbox.resultsDialog.open, true);
+    assert.equal(h.sandbox.resultsOutput.textContent, output);
+    assert.equal(h.entries[0].message, 'Result: ' + output);
+  }
 });
-test('GetGlobalValue offers six tested globals in World, uses no prefix, and saves each popup readout',async()=>{
- const c=CONFIRMED_READOUT_COMMANDS.find(c=>c.title==='Get Global Value');assert.ok(c);assert.equal(c.category,'World');assert.equal(c.testStatus,'untested');assert.equal(c.captureOutput,true);assert.equal(c.inputs.length,1);
- assert.equal(c.command,'GetGlobalValue {arguments}');
- const input=c.inputs[0];assert.equal(input.defaultValue,'00000038');
- assert.deepEqual(input.picker.options.map(o=>o.value),['00000038','0000003A','00000039','00000037','00000036','00000035']);
- for(const option of input.picker.options){
-  const command=c.command.replace('{arguments}',option.value);const h=harness({ok:true,output:'Global '+option.value+' >> 0.000000'});
-  await h.sandbox.executeConsole({command,definition:c});assert.deepEqual(h.calls,['console.command-center.query']);assert.equal(h.payloads[0].consoleCommand,command);assert.equal(h.sandbox.resultsOutput.textContent,'Global '+option.value+' >> 0.000000');assert.equal(h.entries[0].message,'Result: Global '+option.value+' >> 0.000000');
- }
- assert.ok(!ENGINE_COMMAND_LIBRARY.some(other=>other.id===c.id));
- assert.match(directQuerySource,/LookupByID<RE::TESGlobal>\(id\)/);assert.match(directQuerySource,/const auto value = global->GetValue\(\)/);assert.match(directQuerySource,/!std::isfinite\(value\)/);
+test('GetGlobalValue offers six tested globals in World, uses no prefix, and saves each popup readout', async () => {
+  const c = CONFIRMED_READOUT_COMMANDS.find((c) => c.title === 'Get Global Value');
+  assert.ok(c);
+  assert.equal(c.category, 'World');
+  assert.equal(c.testStatus, 'untested');
+  assert.equal(c.captureOutput, true);
+  assert.equal(c.inputs.length, 1);
+  assert.equal(c.command, 'GetGlobalValue {arguments}');
+  const input = c.inputs[0];
+  assert.equal(input.defaultValue, '00000038');
+  assert.deepEqual(
+    input.picker.options.map((o) => o.value),
+    ['00000038', '0000003A', '00000039', '00000037', '00000036', '00000035'],
+  );
+  for (const option of input.picker.options) {
+    const command = c.command.replace('{arguments}', option.value);
+    const h = harness({ ok: true, output: 'Global ' + option.value + ' >> 0.000000' });
+    await h.sandbox.executeConsole({ command, definition: c });
+    assert.deepEqual(h.calls, ['console.command-center.query']);
+    assert.equal(h.payloads[0].consoleCommand, command);
+    assert.equal(h.sandbox.resultsOutput.textContent, 'Global ' + option.value + ' >> 0.000000');
+    assert.equal(h.entries[0].message, 'Result: Global ' + option.value + ' >> 0.000000');
+  }
+  assert.ok(!ENGINE_COMMAND_LIBRARY.some((other) => other.id === c.id));
+  assert.match(directQuerySource, /LookupByID<RE::TESGlobal>\(id\)/);
+  assert.match(directQuerySource, /const auto value = global->GetValue\(\)/);
+  assert.match(directQuerySource, /!std::isfinite\(value\)/);
 });
 
-
-test('GetValue shares the established GetAV adapter without restoring an unsafe scale getter',()=>{
- assert.match(directQuerySource,/parsedOperation == "getvalue" \? std::string\("getav"\)/);
- assert.doesNotMatch(directQuerySource,/reference->GetScale\(\)/);
+test('GetValue shares the established GetAV adapter without restoring an unsafe scale getter', () => {
+  assert.match(directQuerySource, /parsedOperation == "getvalue" \? std::string\("getav"\)/);
+  assert.doesNotMatch(directQuerySource, /reference->GetScale\(\)/);
 });
 
-test('Get Random Percent preserves a fractional game readout in the popup and Activity Log',async()=>{
- const definition=CONFIRMED_READOUT_COMMANDS.find(c=>c.title==='Get Random Percent');
- assert.equal(definition.testStatus,'untested');assert.match(definition.description,/decimals/);assert.doesNotMatch(definition.description,/whole number|integer|0 to 99/);
- const output='GetRandomPercent >> 12.260000';const h=harness({ok:true,source:'direct',output});
- await h.sandbox.executeConsole({command:'GetRandomPercent',definition});
- assert.equal(h.sandbox.resultsOutput.textContent,output);assert.equal(h.entries[0].message,'Result: '+output);
+test('Get Random Percent preserves a fractional game readout in the popup and Activity Log', async () => {
+  const definition = CONFIRMED_READOUT_COMMANDS.find((c) => c.title === 'Get Random Percent');
+  assert.equal(definition.testStatus, 'untested');
+  assert.match(definition.description, /decimals/);
+  assert.doesNotMatch(definition.description, /whole number|integer|0 to 99/);
+  const output = 'GetRandomPercent >> 12.260000';
+  const h = harness({ ok: true, source: 'direct', output });
+  await h.sandbox.executeConsole({ command: 'GetRandomPercent', definition });
+  assert.equal(h.sandbox.resultsOutput.textContent, output);
+  assert.equal(h.entries[0].message, 'Result: ' + output);
 });
 
- test('confirmed readouts are available at startup in their categories without WIP duplicates or changed IDs',()=>{
- const expected={"getsfseversion":"Advanced Settings","getcurrentcell":"Untested","getlevel":"Player","getscale":"MISC","getdead":"MISC","getdisabled":"MISC","getsleeping":"MISC","getitemcount":"MISC","getgold":"Inventory","getvalue":"Player","israining":"Untested","issnowing":"Untested","getrandompercent":"MISC","getstartingpos":"Untested","getglobalvalue":"World"};
- assert.equal(CONFIRMED_READOUT_COMMANDS.length,25);
- for(const c of CONFIRMED_READOUT_COMMANDS){
- const name=c.command.replace('{target}.','').split(' ')[0].toLowerCase();
- assert.equal(c.category,expected[name] ?? 'MISC');assert.equal(c.intakeGroup,['getcurrentcell','getstartingpos','israining','issnowing'].includes(name)?'Executed — Issues':undefined);
- assert.ok(!ENGINE_COMMAND_LIBRARY.some(other=>other.id===c.id));
- assert.doesNotMatch(JSON.stringify([c.title,c.description,c.warning,c.inputs]),/player testing|confirmed|verified|retest|popup capture|native console|developer context/i);
- }
- assert.match(commandSource,/\.\.\.CONFIRMED_READOUT_COMMANDS/);
- assert.equal(new Set([...CONFIRMED_READOUT_COMMANDS,...ENGINE_COMMAND_LIBRARY].map(c=>c.id)).size,1493);
- });
+test('confirmed readouts are available at startup in their categories without WIP duplicates or changed IDs', () => {
+  const expected = {
+    getsfseversion: 'Advanced Settings',
+    getcurrentcell: 'Untested',
+    getlevel: 'Player',
+    getscale: 'MISC',
+    getdead: 'MISC',
+    getdisabled: 'MISC',
+    getsleeping: 'MISC',
+    getitemcount: 'MISC',
+    getgold: 'Inventory',
+    getvalue: 'Player',
+    israining: 'Untested',
+    issnowing: 'Untested',
+    getrandompercent: 'MISC',
+    getstartingpos: 'Untested',
+    getglobalvalue: 'World',
+  };
+  assert.equal(CONFIRMED_READOUT_COMMANDS.length, 25);
+  for (const c of CONFIRMED_READOUT_COMMANDS) {
+    const name = c.command.replace('{target}.', '').split(' ')[0].toLowerCase();
+    assert.equal(c.category, expected[name] ?? 'MISC');
+    assert.equal(
+      c.intakeGroup,
+      ['getcurrentcell', 'getstartingpos', 'israining', 'issnowing'].includes(name) ? 'Executed — Issues' : undefined,
+    );
+    assert.ok(!ENGINE_COMMAND_LIBRARY.some((other) => other.id === c.id));
+    assert.doesNotMatch(
+      JSON.stringify([c.title, c.description, c.warning, c.inputs]),
+      /player testing|confirmed|verified|retest|popup capture|native console|developer context/i,
+    );
+  }
+  assert.match(commandSource, /\.\.\.CONFIRMED_READOUT_COMMANDS/);
+  assert.equal(new Set([...CONFIRMED_READOUT_COMMANDS, ...ENGINE_COMMAND_LIBRARY].map((c) => c.id)).size, 1493);
+});

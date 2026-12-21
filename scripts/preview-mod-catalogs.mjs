@@ -5,15 +5,30 @@ import { inflateSync } from 'node:zlib';
 
 const PLUGIN_EXTENSIONS = new Set(['.esm', '.esp', '.esl']);
 const RECORD_TYPES = new Map([
-  ['WEAP', 'Weapons'], ['ARMO', 'Armor'], ['AMMO', 'Ammo'], ['ALCH', 'Aid'],
-  ['MISC', 'Resources & Miscellaneous'], ['BOOK', 'Books & Notes'], ['PERK', 'Perks'],
-  ['SPEL', 'Powers'], ['NPC_', 'NPCs'], ['OMOD', 'Mods'], ['FACT', 'Factions'],
-  ['QUST', 'Quests'], ['CELL', 'Cells'], ['LCTN', 'Locations'],
-  ['GBFM', 'Ship Parts & Other Forms'], ['FURN', 'Furniture'], ['WTHR', 'Weather'],
+  ['WEAP', 'Weapons'],
+  ['ARMO', 'Armor'],
+  ['AMMO', 'Ammo'],
+  ['ALCH', 'Aid'],
+  ['MISC', 'Resources & Miscellaneous'],
+  ['BOOK', 'Books & Notes'],
+  ['PERK', 'Perks'],
+  ['SPEL', 'Powers'],
+  ['NPC_', 'NPCs'],
+  ['OMOD', 'Mods'],
+  ['FACT', 'Factions'],
+  ['QUST', 'Quests'],
+  ['CELL', 'Cells'],
+  ['LCTN', 'Locations'],
+  ['GBFM', 'Ship Parts & Other Forms'],
+  ['FURN', 'Furniture'],
+  ['WTHR', 'Weather'],
 ]);
 const BUILT_IN_PLUGINS = new Set([
-  'starfield.esm', 'blueprintships-starfield.esm', 'oldmars.esm',
-  'constellation.esm', 'shatteredspace.esm',
+  'starfield.esm',
+  'blueprintships-starfield.esm',
+  'oldmars.esm',
+  'constellation.esm',
+  'shatteredspace.esm',
 ]);
 const MAX_RECORDS = 100_000;
 const textDecoder = new TextDecoder('windows-1252');
@@ -42,15 +57,15 @@ function pluginKind(flags) {
 }
 
 function runtimeFormId(plugin, rawFormId) {
-  if (plugin.kind === 'small') return (0xFE000000 | ((plugin.index & 0xFFF) << 12) | (rawFormId & 0xFFF)) >>> 0;
-  if (plugin.kind === 'medium') return (0xFD000000 | ((plugin.index & 0xFF) << 16) | (rawFormId & 0xFFFF)) >>> 0;
-  return (((plugin.index & 0xFF) << 24) | (rawFormId & 0xFFFFFF)) >>> 0;
+  if (plugin.kind === 'small') return (0xfe000000 | ((plugin.index & 0xfff) << 12) | (rawFormId & 0xfff)) >>> 0;
+  if (plugin.kind === 'medium') return (0xfd000000 | ((plugin.index & 0xff) << 16) | (rawFormId & 0xffff)) >>> 0;
+  return (((plugin.index & 0xff) << 24) | (rawFormId & 0xffffff)) >>> 0;
 }
 
 function localFormId(plugin, runtimeId) {
-  if (plugin.kind === 'small') return runtimeId & 0xFFF;
-  if (plugin.kind === 'medium') return runtimeId & 0xFFFF;
-  return runtimeId & 0xFFFFFF;
+  if (plugin.kind === 'small') return runtimeId & 0xfff;
+  if (plugin.kind === 'medium') return runtimeId & 0xffff;
+  return runtimeId & 0xffffff;
 }
 
 function formId(value) {
@@ -99,7 +114,9 @@ async function configuration(projectRoot) {
     join(dirname(modsRoot), 'Stock Game', 'Data'),
     'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Starfield\\Data',
     'C:\\XboxGames\\Starfield\\Content\\Data',
-  ].filter(Boolean).map((path) => resolve(path));
+  ]
+    .filter(Boolean)
+    .map((path) => resolve(path));
   const gameDataRoot = gameCandidates.find((path) => existsSync(path)) ?? null;
   if (!existsSync(modsRoot)) throw new Error(`The configured MO2 mods folder does not exist: ${modsRoot}`);
   if (!profilePath || !existsSync(profilePath)) throw new Error(`No MO2 profile with a load order was found under ${profilesRoot}.`);
@@ -128,7 +145,9 @@ async function readPluginList(profilePath) {
 async function activeModDirectories(modsRoot, profilePath) {
   const modListPath = join(profilePath, 'modlist.txt');
   if (!existsSync(modListPath)) {
-    return (await readdir(modsRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => join(modsRoot, entry.name));
+    return (await readdir(modsRoot, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(modsRoot, entry.name));
   }
   return (await readFile(modListPath, 'utf8')).split(/\r?\n/).flatMap((rawLine) => {
     const line = cleanLine(rawLine);
@@ -149,7 +168,7 @@ async function pluginFilesUnder(root, depth = 0) {
   }
   for (const entry of entries) {
     const path = join(root, entry.name);
-    if (entry.isDirectory()) results.push(...await pluginFilesUnder(path, depth + 1));
+    if (entry.isDirectory()) results.push(...(await pluginFilesUnder(path, depth + 1)));
     else if (entry.isFile() && PLUGIN_EXTENSIONS.has(lower(extname(entry.name)))) results.push(path);
   }
   return results;
@@ -209,7 +228,10 @@ async function readPluginMetadata(path, name) {
     if (headerSize > 16 * 1024 * 1024) throw new Error('Plugin header is too large.');
     const data = Buffer.alloc(headerSize);
     await file.read(data, 0, data.length, 24);
-    const masters = parseSubrecords(data).filter((field) => field.type === 'MAST').map((field) => zString(field.data)).filter(Boolean);
+    const masters = parseSubrecords(data)
+      .filter((field) => field.type === 'MAST')
+      .map((field) => zString(field.data))
+      .filter(Boolean);
     return { name, path, kind: pluginKind(flags), index: 0, headerSize, masters };
   } finally {
     await file.close();
@@ -250,13 +272,23 @@ async function discover(projectRoot, refresh = false) {
   return discoveredState;
 }
 
-function isPackagedCatalogPlugin(name) { return BUILT_IN_PLUGINS.has(lower(name)) || ['sfbgs004.esm', 'sfbgs047.esm', 'sfbgs00d.esm', 'sfbgs050.esm'].includes(lower(name)); }
+function isPackagedCatalogPlugin(name) {
+  return BUILT_IN_PLUGINS.has(lower(name)) || ['sfbgs004.esm', 'sfbgs047.esm', 'sfbgs00d.esm', 'sfbgs050.esm'].includes(lower(name));
+}
 
 function summaryCatalog(plugin) {
   return {
-    file: basename(plugin.path), loaded: true, recordsLoaded: false, cached: false,
-    name: catalogName(plugin.name), plugin: plugin.name, pluginKind: plugin.kind,
-    count: 0, skipped: 0, errors: [], records: [],
+    file: basename(plugin.path),
+    loaded: true,
+    recordsLoaded: false,
+    cached: false,
+    name: catalogName(plugin.name),
+    plugin: plugin.name,
+    pluginKind: plugin.kind,
+    count: 0,
+    skipped: 0,
+    errors: [],
+    records: [],
   };
 }
 
@@ -265,7 +297,10 @@ async function scanPluginRecords(state, plugin) {
   const file = await open(plugin.path, 'r');
   const records = [];
   let skipped = 0;
-  const ownPrefix = plugin.masters.reduce((count, master) => count + (state.kinds.get(lower(master)) === 'full' || !state.kinds.has(lower(master)) ? 1 : 0), 0);
+  const ownPrefix = plugin.masters.reduce(
+    (count, master) => count + (state.kinds.get(lower(master)) === 'full' || !state.kinds.has(lower(master)) ? 1 : 0),
+    0,
+  );
   try {
     const stats = await file.stat();
     const header = Buffer.alloc(24);
@@ -283,7 +318,7 @@ async function scanPluginRecords(state, plugin) {
       const category = RECORD_TYPES.get(type);
       const flags = header.readUInt32LE(8);
       const rawFormId = header.readUInt32LE(12);
-      if (category && (flags & 0x20) === 0 && (rawFormId >>> 24) === ownPrefix) {
+      if (category && (flags & 0x20) === 0 && rawFormId >>> 24 === ownPrefix) {
         try {
           const stored = Buffer.alloc(size);
           await file.read(stored, 0, stored.length, position + 24);
@@ -295,9 +330,21 @@ async function scanPluginRecords(state, plugin) {
           const runtimeId = runtimeFormId(plugin, rawFormId);
           const label = fullName || editorId || `${type} ${formId(runtimeId)}`;
           records.push({
-            label, value: formId(runtimeId), localFormId: localFormId(plugin, runtimeId).toString(16).toUpperCase(),
-            type, category, ...(editorId ? { editorId } : {}),
-            ...(type === 'QUST' ? { questStages: [...new Set(fields.filter((field) => field.type === 'INDX' && field.data.length >= 2).map((field) => field.data.readUInt16LE(0)))].sort((a, b) => a - b) } : {}),
+            label,
+            value: formId(runtimeId),
+            localFormId: localFormId(plugin, runtimeId).toString(16).toUpperCase(),
+            type,
+            category,
+            ...(editorId ? { editorId } : {}),
+            ...(type === 'QUST'
+              ? {
+                  questStages: [
+                    ...new Set(
+                      fields.filter((field) => field.type === 'INDX' && field.data.length >= 2).map((field) => field.data.readUInt16LE(0)),
+                    ),
+                  ].sort((a, b) => a - b),
+                }
+              : {}),
           });
         } catch {
           skipped += 1;
@@ -309,9 +356,15 @@ async function scanPluginRecords(state, plugin) {
     await file.close();
   }
   return {
-    ok: true, source: 'preview-plugin-scan', directory: plugin.path, directoryExists: true,
-    loadOrderEntries: state.loadOrder.length, pluginFilesOpened: state.plugins.length,
-    pluginFilesMissing: state.missingFiles, scannedPlugins: 1, totalRecords: records.length,
+    ok: true,
+    source: 'preview-plugin-scan',
+    directory: plugin.path,
+    directoryExists: true,
+    loadOrderEntries: state.loadOrder.length,
+    pluginFilesOpened: state.plugins.length,
+    pluginFilesMissing: state.missingFiles,
+    scannedPlugins: 1,
+    totalRecords: records.length,
     durationMs: Math.round(performance.now() - started),
     catalogs: [{ ...summaryCatalog(plugin), recordsLoaded: true, count: records.length, skipped, records }],
   };
@@ -329,10 +382,18 @@ async function scanSummaries(projectRoot) {
   const state = await discover(projectRoot, true);
   const plugins = state.plugins.filter((plugin) => !isPackagedCatalogPlugin(plugin.name));
   return {
-    ok: true, source: 'preview-load-order-scan', directory: state.config.profilePath, directoryExists: true,
-    summaryOnly: true, loadOrderEntries: state.loadOrder.length, pluginFilesOpened: state.plugins.length,
-    pluginFilesMissing: state.missingFiles, scannedPlugins: plugins.length, totalRecords: 0,
-    durationMs: state.durationMs, catalogs: plugins.map(summaryCatalog),
+    ok: true,
+    source: 'preview-load-order-scan',
+    directory: state.config.profilePath,
+    directoryExists: true,
+    summaryOnly: true,
+    loadOrderEntries: state.loadOrder.length,
+    pluginFilesOpened: state.plugins.length,
+    pluginFilesMissing: state.missingFiles,
+    scannedPlugins: plugins.length,
+    totalRecords: 0,
+    durationMs: state.durationMs,
+    catalogs: plugins.map(summaryCatalog),
   };
 }
 
@@ -340,7 +401,13 @@ async function scanRecords(projectRoot, pluginName) {
   const state = await discover(projectRoot);
   const plugin = state.plugins.find((item) => lower(item.name) === lower(pluginName));
   if (!plugin || isPackagedCatalogPlugin(plugin.name)) {
-    return { ok: false, error: 'The selected plugin is not active in the preview load order.', directory: state.config.profilePath, totalRecords: 0, catalogs: [] };
+    return {
+      ok: false,
+      error: 'The selected plugin is not active in the preview load order.',
+      directory: state.config.profilePath,
+      totalRecords: 0,
+      catalogs: [],
+    };
   }
   return scanPluginRecords(state, plugin);
 }
@@ -359,13 +426,23 @@ export function cccPreviewModCatalogPlugin(projectRoot) {
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://localhost');
-        if (url.pathname !== '/__ccc/mod-catalogs' && url.pathname !== '/__ccc/mod-catalog-records' && url.pathname !== '/__ccc/plugin-load-order') return next();
+        if (
+          url.pathname !== '/__ccc/mod-catalogs' &&
+          url.pathname !== '/__ccc/mod-catalog-records' &&
+          url.pathname !== '/__ccc/plugin-load-order'
+        )
+          return next();
         try {
           if (url.pathname === '/__ccc/mod-catalogs') return sendJson(response, 200, await scanSummaries(projectRoot));
           if (url.pathname === '/__ccc/plugin-load-order') return sendJson(response, 200, await pluginLoadOrder(projectRoot));
           return sendJson(response, 200, await scanRecords(projectRoot, url.searchParams.get('plugin') ?? ''));
         } catch (error) {
-          return sendJson(response, 500, { ok: false, error: error instanceof Error ? error.message : String(error), totalRecords: 0, catalogs: [] });
+          return sendJson(response, 500, {
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+            totalRecords: 0,
+            catalogs: [],
+          });
         }
       });
     },

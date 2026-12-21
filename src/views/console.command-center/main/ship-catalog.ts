@@ -114,15 +114,18 @@ const SHIP_ID_GROUPS: readonly ShipIdGroup[] = [
   { name: 'Zumwalt', ids: ['0000877F'] },
 ];
 
-const shipsById = new Map<string, {
-  label: string;
-  value: string;
-  type: 'GBFM';
-  category: string;
-  detail: string;
-  keywords: string[];
-  action: 'spawn';
-}>();
+const shipsById = new Map<
+  string,
+  {
+    label: string;
+    value: string;
+    type: 'GBFM';
+    category: string;
+    detail: string;
+    keywords: string[];
+    action: 'spawn';
+  }
+>();
 
 for (const { name, ids } of SHIP_ID_GROUPS) {
   ids.forEach((value, index) => {
@@ -136,9 +139,10 @@ for (const { name, ids } of SHIP_ID_GROUPS) {
       value,
       type: 'GBFM',
       category: 'Ships',
-      detail: ids.length === 1
-        ? 'Reviewed ship Base ID. Spawning remains experimental.'
-        : `Reviewed ship Base ID ${index + 1} of ${ids.length}. Variants may differ by faction, encounter, level, or vendor.`,
+      detail:
+        ids.length === 1
+          ? 'Reviewed ship Base ID. Spawning remains experimental.'
+          : `Reviewed ship Base ID ${index + 1} of ${ids.length}. Variants may differ by faction, encounter, level, or vendor.`,
       keywords: [name, 'ship', 'Game8'],
       action: 'spawn',
     });

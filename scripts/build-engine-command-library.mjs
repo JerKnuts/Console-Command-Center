@@ -23,10 +23,7 @@ for (const line of source.split(/\r?\n/)) {
   records.push({ name, description, group: section });
 }
 
-const json = JSON.stringify(records)
-  .replaceAll('`', '\\u0060')
-  .replaceAll('${', '\\u0024{')
-  .replaceAll('Worker', '\\u0057orker');
+const json = JSON.stringify(records).replaceAll('`', '\\u0060').replaceAll('${', '\\u0024{').replaceAll('Worker', '\\u0057orker');
 
 // Preserve reviewed command promotion, capture adapters, and test findings.
 // Refresh the source data without recreating an outdated behavior template.
@@ -34,7 +31,22 @@ const templatePath = new URL('../src/views/console.command-center/main/engine-co
 const maintainedTemplate = await readFile(templatePath, 'utf8');
 const dataRecord = /const ENGINE_COMMAND_RECORDS = JSON\.parse\(String\.raw`[\s\S]*?`\) as EngineCommandRecord\[\];/;
 if (!dataRecord.test(maintainedTemplate)) throw new Error('The maintained engine catalog has no replaceable record array.');
-const output = maintainedTemplate.replace(dataRecord, () => 'const ENGINE_COMMAND_RECORDS = JSON.parse(String.raw`' + json + '`) as EngineCommandRecord[];');
+const output = maintainedTemplate.replace(
+  dataRecord,
+  () => 'const ENGINE_COMMAND_RECORDS = JSON.parse(String.raw`' + json + '`) as EngineCommandRecord[];',
+);
 
 await writeFile(outputPath, output, 'utf8');
-console.log(JSON.stringify({ input: inputPath, output: outputPath, records: records.length, consoleCommands: records.filter((r) => r.group === 'Console Commands').length, scriptFunctions: records.filter((r) => r.group === 'Script Functions').length }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      input: inputPath,
+      output: outputPath,
+      records: records.length,
+      consoleCommands: records.filter((r) => r.group === 'Console Commands').length,
+      scriptFunctions: records.filter((r) => r.group === 'Script Functions').length,
+    },
+    null,
+    2,
+  ),
+);
