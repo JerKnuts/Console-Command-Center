@@ -3,6 +3,15 @@ import { createCommandLog } from './command-log';
 import { resolveFavoriteIds } from './favorite-id-resolution';
 import { errorReportGuidance } from './error-guidance';
 import { escapeHtml } from './html';
+import { createUserDataMirror } from './user-data-mirror';
+import {
+  commandActionDefinitionFor,
+  commandActionTemplateFor,
+  fillCommandTemplate,
+  validateCommandInputs,
+  type CommandActionChoice,
+  type InputReader,
+} from './command-build';
 import { mountResultsWindow } from './results-window';
 import { createDiagnosticLog } from './diagnostic-log';
 declare const __CCC_DIAGNOSTIC_TEST__: boolean;
@@ -79,7 +88,6 @@ type PendingExecution = {
   item?: ActivityItem;
 };
 
-type CommandActionChoice = 'primary' | 'secondary';
 
 type EffectiveTotalRequest = {
   target: string;
@@ -117,6 +125,8 @@ type PingReply = {
   runtime?: string;
   testedRuntime?: string;
   runtimeSupported?: boolean;
+  runtimeUntestedAllowed?: boolean;
+  overrideFile?: string;
 };
 
 type ExecuteReply = {
@@ -160,6 +170,34 @@ const recordDiagnostic = createDiagnosticLog((name, payload, options) => {
   return window.osfui.request(name, payload, options);
 }, CONSOLE_COMMAND_CENTER_VERSION);
 let officialEntryRefreshToken = 0;
+// A file copy of favorites and preferences, so clearing OSF UI's browser data does not lose them.
+const userDataMirror = createUserDataMirror({
+  storage: localStorage,
+  storagePrototype: Storage.prototype,
+  request: (route, payload) => {
+    if (!window.osfui?.request) return Promise.reject(new Error('OSF UI bridge unavailable'));
+    return window.osfui.request(route, payload as Parameters<typeof window.osfui.request>[1], { timeoutMs: 10000 });
+  },
+});
+userDataMirror.install();
+let userDataMirrorStarted = false;
+async function startUserDataMirror(): Promise<void> {
+  if (userDataMirrorStarted) return;
+  userDataMirrorStarted = true;
+  try {
+    const restored = await userDataMirror.restore();
+    if (restored > 0) {
+      favorites = readStringArray(STORAGE_FAVORITES);
+      idFavorites = readFavoriteIds().map(applyAmmoFindings).map(applyArmorFindings).map(applyReviewedFindings);
+      recent = readStringArray(STORAGE_RECENT);
+      render();
+      setStatus(`Restored ${restored} saved setting${restored === 1 ? '' : 's'} from your Documents folder. Reopen CCC to apply them all.`, 'success');
+    }
+    await userDataMirror.enable();
+  } catch {
+    userDataMirrorStarted = false; // try again on the next connection
+  }
+}
 
 const HELP_PAGES: Record<HelpPageId, HelpPage> = {
   recent: {
@@ -1404,9 +1442,7 @@ function selectedCommandAction(command: CommandDefinition): CommandActionChoice 
 }
 
 function commandActionTemplate(command: CommandDefinition, action = selectedCommandAction(command)): string {
-  return action === 'secondary' && command.secondaryAction
-    ? command.secondaryAction.command
-    : command.command;
+  return commandActionTemplateFor(command, action);
 }
 
 function commandActionCommand(command: CommandDefinition, action = selectedCommandAction(command)): string {
@@ -1414,50 +1450,23 @@ function commandActionCommand(command: CommandDefinition, action = selectedComma
 }
 
 function commandActionDefinition(command: CommandDefinition, action = selectedCommandAction(command)): CommandDefinition {
-  if (action !== 'secondary' || !command.secondaryAction) return command;
-  return {
-    ...command,
-    title: command.secondaryAction.title,
-    command: command.secondaryAction.command,
-    warning: command.secondaryAction.warning,
-    risk: command.secondaryAction.risk,
-    secondaryAction: undefined,
+  return commandActionDefinitionFor(command, action);
+}
+
+// Reads one command input from the page: its text and whether the browser accepts it.
+function inputReader(command: CommandDefinition): InputReader {
+  return (inputKey) => {
+    const element = document.getElementById(`${command.id}-${inputKey}`);
+    return element instanceof HTMLInputElement ? { value: element.value, valid: element.checkValidity() } : null;
   };
 }
 
 function buildCommandTemplate(command: CommandDefinition, template: string): string {
-  let output = template;
-  for (const input of command.inputs ?? []) {
-    const element = document.getElementById(`${command.id}-${input.key}`);
-    const fallback = input.defaultValue === undefined ? '' : String(input.defaultValue);
-    const value = element instanceof HTMLInputElement ? element.value.trim() : fallback;
-    output = output.replaceAll(`{${input.key}}`, value || (input.optional ? '' : `{${input.key}}`));
-  }
-  return output.replace(/\s+/g, ' ').trim();
+  return fillCommandTemplate(command, template, inputReader(command));
 }
 
 function validateCommand(command: CommandDefinition): string | null {
-  for (const input of command.inputs ?? []) {
-    const element = document.getElementById(`${command.id}-${input.key}`);
-    if (!(element instanceof HTMLInputElement)) continue;
-    if (!element.value.trim()) {
-      if (input.optional) continue;
-      return `${input.label} is required.`;
-    }
-    if (input.type === 'number') {
-      const numericValue = Number(element.value);
-      if (!Number.isFinite(numericValue)) return `${input.label} must be a number.`;
-      if (input.min !== undefined && numericValue < input.min) return `${input.label} must be at least ${input.min}.`;
-      if (input.max !== undefined && numericValue > input.max) return `${input.label} must be no more than ${input.max}.`;
-      if (input.step !== undefined && input.step > 0) {
-        const base = input.min ?? 0;
-        const steps = (numericValue - base) / input.step;
-        if (Math.abs(steps - Math.round(steps)) > 1e-8) return `${input.label} must use increments of ${input.step}.`;
-      }
-    }
-    if (!element.checkValidity()) return `${input.label} is not valid${input.hint ? ` (${input.hint})` : ''}.`;
-  }
-  return null;
+  return validateCommandInputs(command, inputReader(command));
 }
 
 function pickerSearchText(_picker: ReferenceIdPicker, option: ReferenceIdPicker['options'][number]): string {
@@ -2789,7 +2798,11 @@ async function connectNativeBackend(): Promise<boolean> {
     if (reply.runtimeSupported === false) {
       nativeBackendReady = false;
       footerNativeStatus.textContent = 'DISABLED';
-      setStatus(`CCC ${reply.build ?? ''} is tested for Starfield ${reply.testedRuntime ?? '1.16.244'}, but ${reply.runtime ?? 'an unknown runtime'} is running. Native commands are disabled.`, 'error');
+      setStatus(
+        `CCC ${reply.build ?? ''} was built for Starfield ${reply.testedRuntime ?? '1.16.244'}, but ${reply.runtime ?? 'another version'} is running, so commands that need the plugin are switched off. ` +
+          `Look for a newer CCC. To try it anyway at your own risk, create an empty file named "Allow Untested Game Version.txt" in Documents\\My Games\\Starfield\\Console Command Center, then restart the game.`,
+        'error',
+      );
       render();
       return true; // An unsupported runtime must not be retried as a transient failure.
     }
@@ -2803,7 +2816,8 @@ async function connectNativeBackend(): Promise<boolean> {
       officialLoadOrderLoading = null;
     }
     void batchCommander.importAutoRunReports();
-    footerNativeStatus.textContent = 'READY';
+    void startUserDataMirror();
+    footerNativeStatus.textContent = reply.runtimeUntestedAllowed ? 'READY (UNTESTED GAME VERSION)' : 'READY';
     setStatus(`${reply.backend}${reply.build ? ` ${reply.build}` : ''} connected.`, 'success');
   } catch (error) {
     nativeBackendReady = false;

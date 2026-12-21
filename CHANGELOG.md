@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Saved settings:** Favorites, recent commands and preferences are also copied to `Documents\My Games\Starfield\Console Command Center\User Data.json` (with a `.bak` of the last good copy). If OSF UI's browser data is ever cleared, CCC restores what is missing from that file. Existing settings are never overwritten.
+- **Game updates:** When the running Starfield version is not the one CCC was built for, the menu now says exactly what is switched off and how to try it anyway (an empty `Allow Untested Game Version.txt` in the same folder, at your own risk). The footer shows when that override is on.
+- **Checks:** Package contents are verified in CI; the controller, book reader, audio player and item details have behavior tests; code is formatted by Prettier.
+
 ## 1.4.21
 
 - **Keyboard shortcut:** Fix the shortcut sometimes needing two presses. Starfield can miss the press after CCC closes, so CCC now also watches the key during normal play.

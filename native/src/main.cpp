@@ -40,6 +40,7 @@
 #include "PreviewTriggerInput.h"
 #include "CommandBatchAutoRun.h"
 #include "MenuHotkey.h"
+#include "UserData.h"
 
 namespace
 {
@@ -57,10 +58,20 @@ namespace
     constexpr std::size_t kMaxCommandLength = 1024;
     constexpr REL::Version kTestedRuntime{ 1, 16, 244, 0 };
     REL::Version g_runtimeVersion{};
+    // A player can opt in to running on a game version CCC was not built for by
+    // creating "Allow Untested Game Version.txt" next to the saved-settings file.
+    // Features that read game memory still check themselves and refuse if the
+    // game's layout has changed, but this is unsupported and may crash.
+    bool g_allowUntestedRuntime{ false };
+
+    bool IsTestedRuntime() noexcept
+    {
+        return g_runtimeVersion == kTestedRuntime;
+    }
 
     bool IsRuntimeSupported() noexcept
     {
-        return g_runtimeVersion == kTestedRuntime;
+        return IsTestedRuntime() || g_allowUntestedRuntime;
     }
 
     std::string LowerASCII(std::string value)
@@ -1076,7 +1087,9 @@ namespace
             { "executor", "native" },
             { "runtime", g_runtimeVersion.string() },
             { "testedRuntime", kTestedRuntime.string() },
-            { "runtimeSupported", IsRuntimeSupported() }
+            { "runtimeSupported", IsRuntimeSupported() },
+            { "runtimeUntestedAllowed", !IsTestedRuntime() && g_allowUntestedRuntime },
+            { "overrideFile", "Documents\\My Games\\Starfield\\Console Command Center\\Allow Untested Game Version.txt" }
         });
     }
 
@@ -1183,6 +1196,34 @@ namespace
             request.Reject("mod-catalog-records-failed", error.what());
         } catch (...) {
             request.Reject("mod-catalog-records-failed", "Could not scan the selected mod's IDs.");
+        }
+    }
+
+    void OnUserDataSave(const OSFUI::API::Request& raw, void*) noexcept
+    {
+        OSFUI::API::JsonRequest request{ raw };
+        if (!request) return;
+        try {
+            const auto& payload = request.Payload();
+            if (!payload.contains("items")) throw std::runtime_error("Missing saved settings.");
+            (void)request.Reply(CCC::UserData::Save(payload.at("items")));
+        } catch (const std::exception& error) {
+            request.Reject("user-data-save-failed", error.what());
+        } catch (...) {
+            request.Reject("user-data-save-failed", "Could not save settings.");
+        }
+    }
+
+    void OnUserDataLoad(const OSFUI::API::Request& raw, void*) noexcept
+    {
+        OSFUI::API::JsonRequest request{ raw };
+        if (!request) return;
+        try {
+            (void)request.Reply(CCC::UserData::Load());
+        } catch (const std::exception& error) {
+            request.Reject("user-data-load-failed", error.what());
+        } catch (...) {
+            request.Reject("user-data-load-failed", "Could not load saved settings.");
         }
     }
 
@@ -1380,6 +1421,8 @@ namespace
             CCC::MenuHotkey::OnView(phase);
             CCC::PreviewTriggerInput::OnView(view, phase, context);
         }, nullptr)) REX::WARN("CCC could not observe its view opening and closing");
+        g_ui.RegisterRequest("console.command-center.userDataSave", &OnUserDataSave, nullptr);
+        g_ui.RegisterRequest("console.command-center.userDataLoad", &OnUserDataLoad, nullptr);
         g_ui.RegisterRequest("console.command-center.devFeedbackExport", &OnDevFeedbackExport, nullptr);
         g_ui.RegisterRequest("console.command-center.includedBatch", &OnIncludedBatch, nullptr);
         g_ui.RegisterRequest("console.command-center.translationPack", &CCC::Translations::OnRead, nullptr);
@@ -1398,6 +1441,17 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* sfse)
 {
     g_runtimeVersion = sfse->RuntimeVersion();
     SFSE::Init(sfse);
+    if (!IsTestedRuntime()) {
+        try {
+            std::error_code overrideError;
+            g_allowUntestedRuntime = std::filesystem::exists(
+                CCC::CommandBatches::UserDirectory().parent_path() / L"Allow Untested Game Version.txt", overrideError);
+        } catch (...) {
+            g_allowUntestedRuntime = false;
+        }
+        REX::WARN("CCC was tested on {} but {} is running; untested-version override is {}", kTestedRuntime.string(),
+            g_runtimeVersion.string(), g_allowUntestedRuntime ? "ON" : "off");
+    }
     REX::INFO("CCC diagnostics ready: native={}, runtime={}; UI errors and item-owner lookups are logged automatically", kBuildId, g_runtimeVersion.string());
 
     auto* messaging = SFSE::GetMessagingInterface();

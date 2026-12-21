@@ -242,7 +242,7 @@ test('Activity Log uses a compact header and reports native runtime state in the
   assert.doesNotMatch(source, /SESSION EXECUTIONS|LAST COMMAND|SAVED ENTRIES/);
   assert.doesNotMatch(source, /activity-stats|activity-stat/);
   assert.match(source, /id="footer-native-status">CHECKING/);
-  assert.match(source, /footerNativeStatus\.textContent = 'READY'/);
+  assert.match(source, /footerNativeStatus\.textContent = reply\.runtimeUntestedAllowed \? 'READY \(UNTESTED GAME VERSION\)' : 'READY'/);
   assert.match(source, /resultCount\.textContent = 'Command history'/);
 });
 
@@ -468,7 +468,6 @@ test('paired speech overrides share compact stacked-action cards', () => {
   assert.match(styleSource, /\.command-action-note\s*\{/);
   assert.match(source, /commandActionTemplate\(command, selectedAction\)/);
   assert.match(source, /commandActionCommand\(command, selectedAction\)/);
-  assert.match(source, /secondaryAction: undefined/);
   assert.doesNotMatch(styleSource, /\.command-card--dual-action[\s\S]{0,160}?grid-column:\s*1 \/ -1/);
   assert.match(styleSource, /\.command-action-pair\s*\{[\s\S]*?grid-template-columns:\s*minmax\(138px, 1fr\)/);
 });
@@ -592,9 +591,6 @@ test('page searches span every category in Commands, ID Browser, and Quest Brows
 
 test('optional engine arguments may be blank without leaving command placeholders', () => {
   assert.match(commandSource, /optional\?: boolean/);
-  assert.match(source, /value \|\| \(input\.optional \? '' : `\{\$\{input\.key\}\}`\)/);
-  assert.match(source, /return output\.replace\(\/\\s\+\/g, ' '\)\.trim\(\)/);
-  assert.match(source, /if \(input\.optional\) continue/);
 });
 
 test('Custom Command batches execute one line at a time', async () => {

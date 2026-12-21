@@ -1,8 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
-import vm from 'node:vm';
 import { CONFIRMED_READOUT_COMMANDS as cards } from '../src/views/console.command-center/main/confirmed-readout-commands.ts';
 import { ENGINE_COMMAND_LIBRARY } from '../src/views/console.command-center/main/engine-command-library.ts';
 
@@ -26,9 +23,7 @@ test('October 23 feedback keeps menu toggle parameterless and applies requested 
   }
 });
 
-const source = readFileSync(new URL('../src/views/console.command-center/main/main.ts', import.meta.url), 'utf8');
-const production = [...source.matchAll(/^function (buildCommandTemplate|validateCommand)\b[\s\S]*?^}/gm)].map((match) => match[0]);
-assert.equal(production.length, 2);
+import { fillCommandTemplate, validateCommandInputs } from '../src/views/console.command-center/main/command-build.ts';
 
 function form(card) {
   class Input {
@@ -41,17 +36,20 @@ function form(card) {
     }
   }
   const fields = new Map((card.inputs ?? []).map((input) => [`${card.id}-${input.key}`, new Input(input)]));
-  const context = vm.createContext({ HTMLInputElement: Input, document: { getElementById: (id) => fields.get(id) } });
-  vm.runInContext(stripTypeScriptTypes(production.join('\n')), context);
+  // The same reader shape the page uses: text plus whether the browser accepts it.
+  const read = (key) => {
+    const field = fields.get(`${card.id}-${key}`);
+    return field ? { value: field.value, valid: field.checkValidity() } : null;
+  };
   return {
     set(key, value) {
       fields.get(`${card.id}-${key}`).value = value;
     },
     build() {
-      return context.buildCommandTemplate(card, card.command);
+      return fillCommandTemplate(card, card.command, read);
     },
     validate() {
-      return context.validateCommand(card);
+      return validateCommandInputs(card, read);
     },
   };
 }
