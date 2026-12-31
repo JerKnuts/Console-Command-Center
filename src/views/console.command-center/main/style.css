@@ -2126,11 +2126,15 @@ body.controller-active [data-controller-hint="Y"]::before { color: #f2c84b; }
   overflow-y: auto;
   display: grid;
   align-content: start;
+  grid-auto-rows: max-content;
   gap: 4px;
   padding-right: 6px;
 }
 .id-picker-option {
+  height: auto;
   min-height: 40px;
+  line-height: 1.35;
+  white-space: normal;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2153,6 +2157,7 @@ body.controller-active [data-controller-hint="Y"]::before { color: #f2c84b; }
   outline: none;
 }
 .id-picker-option-copy {
+  flex: 1;
   min-width: 0;
   display: grid;
   gap: 2px;
