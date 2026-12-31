@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Teleport to Cell:** Add a Browse Cells button next to the popular locations list. It opens the ID Browser's Cells list, and Use This ID fills the field with the cell's Editor ID.
+
 ## 1.4.22
 
 - **Saved settings:** Favorites, recent commands and preferences are also copied to `Documents\My Games\Starfield\Console Command Center\User Data.json` (with a `.bak` of the last good copy). If OSF UI's browser data is ever cleared, CCC restores what is missing from that file. Existing settings are never overwritten.

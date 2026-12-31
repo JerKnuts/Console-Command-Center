@@ -2022,6 +2022,13 @@ body.controller-active [data-controller-hint="Y"]::before { color: #f2c84b; }
   align-items: stretch;
   gap: 6px;
 }
+.input-field--two-buttons { grid-template-rows: 12px auto auto; }
+.input-control-row--two {
+  grid-template-columns: 1fr 1fr;
+}
+.input-control-row--two > input {
+  grid-column: 1 / -1;
+}
 .input-picker-button {
   height: 36px;
   min-height: 36px;

@@ -107,6 +107,7 @@ type ActiveCatalogPicker = {
   inputKey: string;
   allowedTypes: string[];
   allowedCategories: string[];
+  valueField?: 'editorId';
   returnView: ViewMode;
   returnQuery: string;
   values: Record<string, string>;
@@ -1417,18 +1418,24 @@ function renderInput(command: CommandDefinition, input: CommandInput): string {
   if (input.pattern) attributes.push(`pattern="${escapeHtml(input.pattern)}"`);
 
   const hint = input.hint ? escapeHtml(input.hint) : '&nbsp;';
-  const pickerButton = input.picker
-    ? `<button class="input-picker-button" type="button" data-open-id-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}" aria-haspopup="dialog">${escapeHtml(input.picker.buttonLabel)}</button>`
-    : input.browserPicker
+  const pickerButtons = [
+    input.picker
+      ? `<button class="input-picker-button" type="button" data-open-id-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}" aria-haspopup="dialog">${escapeHtml(input.picker.buttonLabel)}</button>`
+      : '',
+    input.browserPicker
       ? `<button class="input-picker-button" type="button" data-open-catalog-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}">${escapeHtml(input.browserPicker.buttonLabel)}</button>`
-      : input.questStageFor
-        ? `<button class="input-picker-button" type="button" data-open-quest-stage-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}" data-quest-input-key="${escapeHtml(input.questStageFor)}">Choose Stage</button>`
-    : '';
+      : '',
+    input.questStageFor
+      ? `<button class="input-picker-button" type="button" data-open-quest-stage-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}" data-quest-input-key="${escapeHtml(input.questStageFor)}">Choose Stage</button>`
+      : '',
+  ];
+  const pickerButton = pickerButtons.join('');
+  const twoButtons = pickerButtons.filter(Boolean).length > 1;
   const control = pickerButton
-    ? `<div class="input-control-row"><input ${attributes.join(' ')}>${pickerButton}</div>`
+    ? `<div class="input-control-row${twoButtons ? ' input-control-row--two' : ''}"><input ${attributes.join(' ')}>${pickerButton}</div>`
     : `<input ${attributes.join(' ')}>`;
 
-  return `<div class="input-field${pickerButton ? ' input-field--picker' : ''}"><label class="input-label" for="${escapeHtml(id)}">${escapeHtml(input.label)}</label>${control}<small class="input-hint${input.hint ? '' : ' input-hint--empty'}">${hint}</small></div>`;
+  return `<div class="input-field${pickerButton ? ' input-field--picker' : ''}${twoButtons ? ' input-field--two-buttons' : ''}"><label class="input-label" for="${escapeHtml(id)}">${escapeHtml(input.label)}</label>${control}<small class="input-hint${input.hint ? '' : ' input-hint--empty'}">${hint}</small></div>`;
 }
 
 function buildCommand(command: CommandDefinition): string {
@@ -2005,7 +2012,18 @@ function bindIdBrowserSelectionActions(root: ParentNode = customPanel): void {
     if (idBrowserSelected) toggleIdFavorite(idBrowserSelected);
   });
   root.querySelector<HTMLButtonElement>('[data-use-id-browser-selection]')?.addEventListener('click', () => {
-    if (idBrowserSelected) finishCatalogPicker(idBrowserSelected.value, idBrowserSelected.label);
+    const selected = idBrowserSelected;
+    if (!selected) return;
+    if (activeCatalogPicker?.valueField === 'editorId') {
+      const editorId = selected.editorId ?? selected.keywords?.[0];
+      if (!editorId) {
+        setStatus(`${selected.label} has no Editor ID that Teleport to Cell can use. Choose another cell.`, 'error');
+        return;
+      }
+      finishCatalogPicker(editorId, selected.label);
+      return;
+    }
+    finishCatalogPicker(selected.value, selected.label);
   });
   root.querySelector<HTMLButtonElement>('[data-cancel-catalog-picker]')?.addEventListener('click', () => finishCatalogPicker());
 }
@@ -2124,6 +2142,7 @@ function openCatalogPicker(command: CommandDefinition, input: CommandInput): voi
     inputKey: input.key,
     allowedTypes: (browserPicker.allowedTypes ?? []).map((type) => type.toUpperCase()),
     allowedCategories: browserPicker.allowedCategories ?? [],
+    valueField: browserPicker.valueField,
     returnView: activeView,
     returnQuery: query,
     values: commandInputValues(command),

@@ -37,6 +37,8 @@ export type CommandInput = {
     buttonLabel: string;
     allowedTypes?: string[];
     allowedCategories?: string[];
+    // Fill the field with the record's Editor ID instead of its Form ID (for commands such as coc).
+    valueField?: 'editorId';
   };
   questStageFor?: string;
   optional?: boolean;
@@ -1023,7 +1025,7 @@ export const COMMANDS: CommandDefinition[] = [
     verifyInGame: true,
     tags: ['coc', 'cell', 'teleport', 'location'],
     inputs: [
-      { key: 'cellName', label: 'Cell Name / Editor ID', type: 'text', placeholder: 'CityAkilaTheRock01', pattern: '^\\S+$', hint: 'Choose a popular location or enter an exact Editor ID.', picker: POPULAR_LOCATION_PICKER },
+      { key: 'cellName', label: 'Cell Name / Editor ID', type: 'text', placeholder: 'CityAkilaTheRock01', pattern: '^\\S+$', hint: 'Choose a popular location, browse all cells, or enter an exact Editor ID.', picker: POPULAR_LOCATION_PICKER, browserPicker: { browser: 'id', buttonLabel: 'Browse Cells', allowedTypes: ['CELL'], allowedCategories: ['Cells'], valueField: 'editorId' } },
     ],
     warning: 'An invalid or unsuitable cell can place you in test areas, unloaded spaces, or locations with broken progression context.',
     risk: 'danger',
