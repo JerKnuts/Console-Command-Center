@@ -18,7 +18,7 @@ npm run package
 
 The native build restores the exact CommonLibSF revision in native/setup-deps.mjs and recursive submodules. XMake restores nlohmann_json and static zlib 1.3.2. First-time setup therefore needs network access. `npm run setup:deps` restores CommonLibSF explicitly. Dependency licenses, source revisions and restoration instructions are in [Third-party notices](../THIRD_PARTY_NOTICES.md).
 
-`npm run package` performs metadata/link checks, UI checking, automated and native tests, native/UI builds and ZIP creation. Outputs are artifacts/Console-Command-Center-v<VERSION>-Nexus.zip, artifacts/console-command-center-v<VERSION>-source.zip and a source manifest. `npm run clean` removes disposable caches according to scripts/clean.mjs; it does not erase user Documents files or install a release into the game.
+`npm run package` performs metadata/link checks, UI checking, automated and native tests, native/UI builds and ZIP creation. Outputs are artifacts/Console Command Center <VERSION>.zip (spaces, no hyphens, so Mod Organizer suggests the name "Console Command Center" when installing), artifacts/console-command-center-v<VERSION>-source.zip and a source manifest. `npm run clean` removes disposable caches according to scripts/clean.mjs; it does not erase user Documents files or install a release into the game.
 
 ## Maintained source
 

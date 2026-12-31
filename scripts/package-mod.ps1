@@ -12,7 +12,7 @@ if (-not (Test-Path -LiteralPath $modernView)) { throw 'The OSF UI 2.0 view was 
 if (Test-Path -LiteralPath $legacyView) { throw 'Legacy OSF UI view files remain in dist.' }
 
 $artifactRoot = Join-Path $projectRoot 'artifacts'
-$archivePath = Join-Path $artifactRoot "Console-Command-Center-v$version-Nexus.zip"
+$archivePath = Join-Path $artifactRoot "Console Command Center $version.zip"
 New-Item -ItemType Directory -Force -Path $artifactRoot | Out-Null
 if (Test-Path -LiteralPath $archivePath) { Remove-Item -LiteralPath $archivePath -Force }
 

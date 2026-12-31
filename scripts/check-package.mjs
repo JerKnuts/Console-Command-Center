@@ -105,7 +105,7 @@ async function main() {
   const dll = resolve(dist, 'SFSE/Plugins/ConsoleCommandCenter.dll');
   if (!dllHasVersion(await readFile(dll), version)) problems.push(`dist: the DLL does not contain version ${version}.`);
 
-  const zipPath = resolve(root, `artifacts/Console-Command-Center-v${version}-Nexus.zip`);
+  const zipPath = resolve(root, `artifacts/Console Command Center ${version}.zip`);
   let zipNote = 'no zip yet';
   try {
     await stat(zipPath);
