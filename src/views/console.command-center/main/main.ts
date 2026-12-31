@@ -4,6 +4,7 @@ import { resolveFavoriteIds } from './favorite-id-resolution';
 import { errorReportGuidance } from './error-guidance';
 import { escapeHtml } from './html';
 import { createUserDataMirror } from './user-data-mirror';
+import { buildCellPicker } from './cell-picker';
 import {
   commandActionDefinitionFor,
   commandActionTemplateFor,
@@ -99,6 +100,7 @@ type ActiveIdPicker = {
   commandId: string;
   inputKey: string;
   picker: ReferenceIdPicker;
+  limit?: number;
 };
 
 type ActiveCatalogPicker = {
@@ -107,7 +109,6 @@ type ActiveCatalogPicker = {
   inputKey: string;
   allowedTypes: string[];
   allowedCategories: string[];
-  valueField?: 'editorId';
   returnView: ViewMode;
   returnQuery: string;
   values: Record<string, string>;
@@ -1425,6 +1426,9 @@ function renderInput(command: CommandDefinition, input: CommandInput): string {
     input.browserPicker
       ? `<button class="input-picker-button" type="button" data-open-catalog-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}">${escapeHtml(input.browserPicker.buttonLabel)}</button>`
       : '',
+    input.cellList
+      ? `<button class="input-picker-button" type="button" data-open-cell-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}" aria-haspopup="dialog">Browse Cells</button>`
+      : '',
     input.questStageFor
       ? `<button class="input-picker-button" type="button" data-open-quest-stage-picker="${escapeHtml(command.id)}" data-input-key="${escapeHtml(input.key)}" data-quest-input-key="${escapeHtml(input.questStageFor)}">Choose Stage</button>`
       : '',
@@ -1479,17 +1483,22 @@ function pickerSearchText(_picker: ReferenceIdPicker, option: ReferenceIdPicker[
   return [option.label, option.value, option.detail ?? '', ...(option.keywords ?? [])].join(' ').toLowerCase();
 }
 
+const PICKER_PAGE = 200;
+
 function renderIdPickerResults(): void {
   syncSearchClear(idPickerSearch, idPickerSearchClear);
   if (!activeIdPicker) return;
   const term = idPickerSearch.value.trim().toLowerCase();
   const matches = activeIdPicker.picker.options.filter((option) => !term || pickerSearchText(activeIdPicker!.picker, option).includes(term));
   idPickerSummary.textContent = `${matches.length} matching choice${matches.length === 1 ? '' : 's'}`;
+  // Long lists (cells) are drawn a page at a time to keep the window responsive.
+  const shown = matches.slice(0, activeIdPicker.limit ?? PICKER_PAGE);
+  const more = matches.length - shown.length;
   idPickerResults.innerHTML = matches.length > 0
-    ? matches.map((option) => `<button class="id-picker-option" type="button" data-picker-value="${escapeHtml(option.value)}" data-picker-label="${escapeHtml(option.label)}">
+    ? shown.map((option) => `<button class="id-picker-option" type="button" data-picker-value="${escapeHtml(option.value)}" data-picker-label="${escapeHtml(option.label)}">
         <span class="id-picker-option-copy"><strong>${escapeHtml(option.label)}</strong>${option.detail ? `<small>${escapeHtml(option.detail)}</small>` : ''}</span>
         <code>${escapeHtml(option.value)}</code>
-      </button>`).join('')
+      </button>`).join('') + (more > 0 ? `<button class="id-picker-option id-picker-more" type="button" data-picker-more>Show ${Math.min(more, PICKER_PAGE)} more (${more} not shown; search to narrow)</button>` : '')
     : `<div class="id-picker-empty"><strong>No matching IDs</strong><span>Try another name or type the Form ID manually in the command field.</span></div>`;
 }
 
@@ -1514,6 +1523,16 @@ function openIdPicker(commandId: string, inputKey: string, picker: ReferenceIdPi
     idPickerSearch.focus({ preventScroll: true });
     idPickerSearch.select();
   });
+}
+
+async function openCellPicker(commandId: string, inputKey: string): Promise<void> {
+  if (!idCatalogLoaded) setStatus('Loading the cell list…', 'working');
+  await ensureIdCatalogLoaded();
+  // The player may have moved on while the list was loading.
+  if (!idCatalogLoaded || !document.getElementById(`${commandId}-${inputKey}`)) return;
+  openIdPicker(commandId, inputKey, buildCellPicker(idCatalog, (entry) =>
+    visibleIdRecord(entry, uiPreferences.advanced) && (uiPreferences.advanced || !(devFeedbackIdReference(entry) ?? entry.referenceOnly))));
+  setStatus('Choose a cell to fill the command field. Nothing will run yet.', 'normal');
 }
 
 function closeIdPicker(refocus = true): void {
@@ -2012,18 +2031,7 @@ function bindIdBrowserSelectionActions(root: ParentNode = customPanel): void {
     if (idBrowserSelected) toggleIdFavorite(idBrowserSelected);
   });
   root.querySelector<HTMLButtonElement>('[data-use-id-browser-selection]')?.addEventListener('click', () => {
-    const selected = idBrowserSelected;
-    if (!selected) return;
-    if (activeCatalogPicker?.valueField === 'editorId') {
-      const editorId = selected.editorId ?? selected.keywords?.[0];
-      if (!editorId) {
-        setStatus(`${selected.label} has no Editor ID that Teleport to Cell can use. Choose another cell.`, 'error');
-        return;
-      }
-      finishCatalogPicker(editorId, selected.label);
-      return;
-    }
-    finishCatalogPicker(selected.value, selected.label);
+    if (idBrowserSelected) finishCatalogPicker(idBrowserSelected.value, idBrowserSelected.label);
   });
   root.querySelector<HTMLButtonElement>('[data-cancel-catalog-picker]')?.addEventListener('click', () => finishCatalogPicker());
 }
@@ -2142,7 +2150,6 @@ function openCatalogPicker(command: CommandDefinition, input: CommandInput): voi
     inputKey: input.key,
     allowedTypes: (browserPicker.allowedTypes ?? []).map((type) => type.toUpperCase()),
     allowedCategories: browserPicker.allowedCategories ?? [],
-    valueField: browserPicker.valueField,
     returnView: activeView,
     returnQuery: query,
     values: commandInputValues(command),
@@ -2440,6 +2447,11 @@ commandList.addEventListener('click', (event) => {
     return;
   }
 
+  const cellButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-open-cell-picker]');
+  if (cellButton?.dataset.openCellPicker && cellButton.dataset.inputKey) {
+    void openCellPicker(cellButton.dataset.openCellPicker, cellButton.dataset.inputKey);
+    return;
+  }
   const pickerButton = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-open-id-picker]');
   if (pickerButton?.dataset.openIdPicker && pickerButton.dataset.inputKey) {
     const command = currentCommands().find((entry) => entry.id === pickerButton.dataset.openIdPicker);
@@ -2578,7 +2590,10 @@ document.addEventListener('pointerdown', (event) => {
   if (!target?.closest('.caution-wrap')) closeCautionPopovers();
 });
 
-idPickerSearch.addEventListener('input', renderIdPickerResults);
+idPickerSearch.addEventListener('input', () => {
+  if (activeIdPicker) activeIdPicker.limit = PICKER_PAGE;
+  renderIdPickerResults();
+});
 idPickerSearchClear.addEventListener('click', () => clearSearchInput(idPickerSearch));
 idPickerSearch.addEventListener('keydown', (event) => {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -2591,6 +2606,13 @@ idPickerBackdrop.addEventListener('click', (event) => {
   if (event.target === idPickerBackdrop) closeIdPicker();
 });
 idPickerResults.addEventListener('click', (event) => {
+  if ((event.target as Element | null)?.closest('[data-picker-more]') && activeIdPicker) {
+    const previous = activeIdPicker.limit ?? PICKER_PAGE;
+    activeIdPicker.limit = previous + PICKER_PAGE;
+    renderIdPickerResults();
+    idPickerOptions()[previous]?.focus({ preventScroll: false });
+    return;
+  }
   const option = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-picker-value]');
   if (!option?.dataset.pickerValue || !option.dataset.pickerLabel) return;
   chooseIdPickerValue(option.dataset.pickerValue, option.dataset.pickerLabel);
@@ -2603,6 +2625,12 @@ idPickerResults.addEventListener('keydown', (event) => {
   if (index < 0) return;
 
   let nextIndex: number | null = null;
+  const more = idPickerResults.querySelector<HTMLButtonElement>('[data-picker-more]');
+  if (event.key === 'ArrowDown' && index === options.length - 1 && more) {
+    event.preventDefault();
+    more.focus();
+    return;
+  }
   if (event.key === 'ArrowDown') nextIndex = Math.min(index + 1, options.length - 1);
   if (event.key === 'ArrowUp') nextIndex = Math.max(index - 1, 0);
   if (event.key === 'Home') nextIndex = 0;
