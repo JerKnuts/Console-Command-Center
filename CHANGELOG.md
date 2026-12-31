@@ -2,7 +2,7 @@
 
 ## 1.4.23
 
-- **Teleport to Cell:** Add a Browse Cells button next to the popular locations list. It opens a window like Choose Location, listing cells by name and Editor ID, 200 at a time with search and Show more; choosing one fills the field.
+- **Teleport to Cell:** Add a Browse Cells button next to the popular locations list. It opens a window like Choose Location, listing cells by name and Editor ID with search; choosing one fills the field. Reference-only cells are left out.
 
 ## 1.4.22
 

@@ -62,7 +62,7 @@ import {
 } from './id-catalog';
 import type { ModCatalogSummary } from './mod-catalog';
 import { createModScanner } from './mod-scanner';
-import { idBrowserAction, idQuickAction, idTestedClass } from './id-actions';
+import { isReferenceOnly, idBrowserAction, idQuickAction, idTestedClass } from './id-actions';
 import { idSelectionHtml } from './id-detail';
 
 const previewReady = (window as Window & { __CCC_PREVIEW_READY__?: Promise<void> }).__CCC_PREVIEW_READY__;
@@ -100,7 +100,6 @@ type ActiveIdPicker = {
   commandId: string;
   inputKey: string;
   picker: ReferenceIdPicker;
-  limit?: number;
 };
 
 type ActiveCatalogPicker = {
@@ -1483,22 +1482,17 @@ function pickerSearchText(_picker: ReferenceIdPicker, option: ReferenceIdPicker[
   return [option.label, option.value, option.detail ?? '', ...(option.keywords ?? [])].join(' ').toLowerCase();
 }
 
-const PICKER_PAGE = 200;
-
 function renderIdPickerResults(): void {
   syncSearchClear(idPickerSearch, idPickerSearchClear);
   if (!activeIdPicker) return;
   const term = idPickerSearch.value.trim().toLowerCase();
   const matches = activeIdPicker.picker.options.filter((option) => !term || pickerSearchText(activeIdPicker!.picker, option).includes(term));
   idPickerSummary.textContent = `${matches.length} matching choice${matches.length === 1 ? '' : 's'}`;
-  // Long lists (cells) are drawn a page at a time to keep the window responsive.
-  const shown = matches.slice(0, activeIdPicker.limit ?? PICKER_PAGE);
-  const more = matches.length - shown.length;
   idPickerResults.innerHTML = matches.length > 0
-    ? shown.map((option) => `<button class="id-picker-option" type="button" data-picker-value="${escapeHtml(option.value)}" data-picker-label="${escapeHtml(option.label)}">
+    ? matches.map((option) => `<button class="id-picker-option" type="button" data-picker-value="${escapeHtml(option.value)}" data-picker-label="${escapeHtml(option.label)}">
         <span class="id-picker-option-copy"><strong>${escapeHtml(option.label)}</strong>${option.detail ? `<small>${escapeHtml(option.detail)}</small>` : ''}</span>
         <code>${escapeHtml(option.value)}</code>
-      </button>`).join('') + (more > 0 ? `<button class="id-picker-option id-picker-more" type="button" data-picker-more>Show ${Math.min(more, PICKER_PAGE)} more (${more} not shown; search to narrow)</button>` : '')
+      </button>`).join('')
     : `<div class="id-picker-empty"><strong>No matching IDs</strong><span>Try another name or type the Form ID manually in the command field.</span></div>`;
 }
 
@@ -1531,7 +1525,7 @@ async function openCellPicker(commandId: string, inputKey: string): Promise<void
   // The player may have moved on while the list was loading.
   if (!idCatalogLoaded || !document.getElementById(`${commandId}-${inputKey}`)) return;
   openIdPicker(commandId, inputKey, buildCellPicker(idCatalog, (entry) =>
-    visibleIdRecord(entry, uiPreferences.advanced) && (uiPreferences.advanced || !(devFeedbackIdReference(entry) ?? entry.referenceOnly))));
+    visibleIdRecord(entry, uiPreferences.advanced) && !isReferenceOnly(entry)));
   setStatus('Choose a cell to fill the command field. Nothing will run yet.', 'normal');
 }
 
@@ -2590,10 +2584,7 @@ document.addEventListener('pointerdown', (event) => {
   if (!target?.closest('.caution-wrap')) closeCautionPopovers();
 });
 
-idPickerSearch.addEventListener('input', () => {
-  if (activeIdPicker) activeIdPicker.limit = PICKER_PAGE;
-  renderIdPickerResults();
-});
+idPickerSearch.addEventListener('input', renderIdPickerResults);
 idPickerSearchClear.addEventListener('click', () => clearSearchInput(idPickerSearch));
 idPickerSearch.addEventListener('keydown', (event) => {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -2606,13 +2597,6 @@ idPickerBackdrop.addEventListener('click', (event) => {
   if (event.target === idPickerBackdrop) closeIdPicker();
 });
 idPickerResults.addEventListener('click', (event) => {
-  if ((event.target as Element | null)?.closest('[data-picker-more]') && activeIdPicker) {
-    const previous = activeIdPicker.limit ?? PICKER_PAGE;
-    activeIdPicker.limit = previous + PICKER_PAGE;
-    renderIdPickerResults();
-    idPickerOptions()[previous]?.focus({ preventScroll: false });
-    return;
-  }
   const option = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-picker-value]');
   if (!option?.dataset.pickerValue || !option.dataset.pickerLabel) return;
   chooseIdPickerValue(option.dataset.pickerValue, option.dataset.pickerLabel);
@@ -2625,12 +2609,6 @@ idPickerResults.addEventListener('keydown', (event) => {
   if (index < 0) return;
 
   let nextIndex: number | null = null;
-  const more = idPickerResults.querySelector<HTMLButtonElement>('[data-picker-more]');
-  if (event.key === 'ArrowDown' && index === options.length - 1 && more) {
-    event.preventDefault();
-    more.focus();
-    return;
-  }
   if (event.key === 'ArrowDown') nextIndex = Math.min(index + 1, options.length - 1);
   if (event.key === 'ArrowUp') nextIndex = Math.max(index - 1, 0);
   if (event.key === 'Home') nextIndex = 0;

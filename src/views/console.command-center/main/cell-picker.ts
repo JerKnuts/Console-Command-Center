@@ -10,9 +10,7 @@ export function buildCellPicker(entries: readonly IdCatalogEntry[], visible: (en
     if (!editorId || /\s/.test(editorId) || entry.available === false || !visible(entry)) continue;
     const key = editorId.toLowerCase();
     if (byEditorId.has(key)) continue;
-    const detail = [entry.referenceOnly ? 'Reference only' : '', entry.sourceName ?? entry.source ?? '', entry.detail ?? '']
-      .filter((part) => part && part !== 'built-in')
-      .join(' · ');
+    const detail = [entry.sourceName ?? entry.source ?? '', entry.detail ?? ''].filter((part) => part && part !== 'built-in').join(' · ');
     byEditorId.set(key, { label: entry.label, value: editorId, detail, keywords: entry.keywords });
   }
   return {
