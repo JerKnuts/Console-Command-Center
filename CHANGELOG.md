@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.23
 
 - **Teleport to Cell:** Add a Browse Cells button next to the popular locations list. It opens the ID Browser's Cells list, and Use This ID fills the field with the cell's Editor ID.
 

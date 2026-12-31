@@ -1,5 +1,10 @@
 # Release validation
 
+## 1.4.23
+
+- All 457 JavaScript regression tests, 10 native test targets, UI TypeScript/OSF compatibility checks, the formatter check and the package-contents check pass in CI.
+- The Browse Cells button on Teleport to Cell was checked in a browser preview (layout, opening the Cells list, and filling the Editor ID). It has not yet been confirmed in game.
+
 ## 1.4.22
 
 - All 454 JavaScript regression tests, 10 native test targets, UI TypeScript/OSF compatibility checks, the formatter check and the package-contents check pass in CI.
