@@ -1,12 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- **Browse Cells:** The cell list now opens in a window over the command, like Choose Location, instead of switching to the ID Browser. It shows 200 cells at a time; search by name or Editor ID to narrow it.
-
 ## 1.4.23
 
-- **Teleport to Cell:** Add a Browse Cells button next to the popular locations list. It opens the ID Browser's Cells list, and Use This ID fills the field with the cell's Editor ID.
+- **Teleport to Cell:** Add a Browse Cells button next to the popular locations list. It opens a window like Choose Location, listing cells by name and Editor ID, 200 at a time with search and Show more; choosing one fills the field.
 
 ## 1.4.22
 
